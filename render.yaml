@@ -29,10 +29,9 @@ services:
         value: "true"
       - key: KARDEX_SEED_DEMO
         value: "true"
-      # Dominio del frontend en Vercel (se completa después del primer deploy
-      # de Vercel: https://<proyecto>.vercel.app). Vacío = permite cualquier origen.
+      # Dominio del frontend en Vercel. Puedes agregar más orígenes separados por coma.
       - key: CORS_ORIGIN
-        sync: false
+        value: https://kardex-sistema-ventas-erosss.vercel.app
 
 databases:
   - name: kardex-db
