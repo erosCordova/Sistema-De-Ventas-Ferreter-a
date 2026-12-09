@@ -29,9 +29,10 @@ services:
         value: "true"
       - key: KARDEX_SEED_DEMO
         value: "true"
-      # Dominio del frontend en Vercel. Puedes agregar más orígenes separados por coma.
+      # Dominios del frontend en Vercel (producción y alias de rama).
+      # Puedes agregar más orígenes separados por coma.
       - key: CORS_ORIGIN
-        value: https://kardex-sistema-ventas-erosss.vercel.app
+        value: https://kardex-sistema-ventas-erosss.vercel.app,https://kardex-sistema-ventas-git-arena-142cd719-sistema-4fc5ca-erosss.vercel.app
 
 databases:
   - name: kardex-db
