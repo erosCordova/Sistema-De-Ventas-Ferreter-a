@@ -2,10 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Lock, Mail, ShieldCheck, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import { Button, Field, Input, cn } from "@/components/ui";
+import { api } from "@/lib/api";
+
+type HealthResponse = { status: string; database: { ready: boolean; driver: string } };
 
 const DEMO_ACCOUNTS = [
   { role: "Administrador", email: "admin@kardex.pe", password: "admin123" },
@@ -21,6 +25,14 @@ export default function LoginPage() {
   const [password, setPassword] = useState("admin123");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const health = useQuery({
+    queryKey: ["health"],
+    queryFn: () => api.get<HealthResponse>("/api/health"),
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const backendReady = !health.isError && health.data?.database?.ready === true;
 
   useEffect(() => {
     if (!loading && user) router.replace("/panel");
@@ -97,6 +109,16 @@ export default function LoginPage() {
             <p className="mt-1 text-xs text-slate-500">
               Ingresa con tu cuenta para acceder al sistema.
             </p>
+
+            {!health.isLoading && !backendReady ? (
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
+                <p className="font-semibold">La API aún no responde</p>
+                <p className="mt-0.5">
+                  Revisa que el backend esté en línea y que <code>NEXT_PUBLIC_API_URL</code> apunte a
+                  él. El estado del servicio está en <code>/api/health</code>.
+                </p>
+              </div>
+            ) : null}
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
               <Field label="Correo corporativo">
