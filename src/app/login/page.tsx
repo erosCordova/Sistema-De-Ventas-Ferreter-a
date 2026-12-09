@@ -7,9 +7,30 @@ import { KeyRound, Lock, Mail, ShieldCheck, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
 import { Button, Field, Input, cn } from "@/components/ui";
-import { api } from "@/lib/api";
+import { API_BASE, ApiError, api } from "@/lib/api";
 
-type HealthResponse = { status: string; database: { ready: boolean; driver: string } };
+type HealthResponse = { status: string; database: { ready: boolean; driver: string; error?: string } };
+
+/** Texto legible de la URL del backend que está usando el frontend. */
+function apiLabel(): string {
+  return API_BASE || "este mismo dominio (/api)";
+}
+
+function describeBackendProblem(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 404) {
+      return `El dominio ${apiLabel()} no tiene una API publicada (404). Falta desplegar el backend en Render o la URL configurada es distinta.`;
+    }
+    if (error.status === 0) {
+      return `No se pudo conectar con ${apiLabel()}. Revisa que el servicio esté en línea.`;
+    }
+    if (error.status === 503) {
+      return `La API respondió 503: la base de datos aún no está lista. Abre ${apiLabel()}/api/health para ver el detalle.`;
+    }
+    return `La API respondió ${error.status}: ${error.message}`;
+  }
+  return `No se pudo verificar la API en ${apiLabel()}.`;
+}
 
 const DEMO_ACCOUNTS = [
   { role: "Administrador", email: "admin@kardex.pe", password: "admin123" },
@@ -33,6 +54,7 @@ export default function LoginPage() {
     refetchOnWindowFocus: false,
   });
   const backendReady = !health.isError && health.data?.database?.ready === true;
+  const backendProblem = health.isError ? describeBackendProblem(health.error) : null;
 
   useEffect(() => {
     if (!loading && user) router.replace("/panel");
@@ -47,7 +69,12 @@ export default function LoginPage() {
       toast.success(`Bienvenido, ${session.name}`, "Sesión iniciada correctamente");
       router.replace("/panel");
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "No se pudo iniciar sesión";
+      const message =
+        caught instanceof ApiError && [0, 404, 503].includes(caught.status)
+          ? describeBackendProblem(caught)
+          : caught instanceof Error
+            ? caught.message
+            : "No se pudo iniciar sesión";
       setError(message);
     } finally {
       setSubmitting(false);
@@ -111,12 +138,24 @@ export default function LoginPage() {
             </p>
 
             {!health.isLoading && !backendReady ? (
-              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-800">
-                <p className="font-semibold">La API aún no responde</p>
-                <p className="mt-0.5">
-                  Revisa que el backend esté en línea y que <code>NEXT_PUBLIC_API_URL</code> apunte a
-                  él. El estado del servicio está en <code>/api/health</code>.
-                </p>
+              <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+                <p className="font-semibold">El backend no está disponible</p>
+                <p className="mt-0.5">{backendProblem}</p>
+                {health.data?.database?.error ? (
+                  <p className="mt-1 break-words font-mono text-[10px] text-amber-800/80">
+                    {health.data.database.error}
+                  </p>
+                ) : null}
+                <div className="mt-1.5 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => health.refetch()}
+                    className="rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-amber-700"
+                  >
+                    Reintentar
+                  </button>
+                  <span className="break-all font-mono text-[10px] text-amber-700">{apiLabel()}</span>
+                </div>
               </div>
             ) : null}
 
@@ -194,6 +233,7 @@ export default function LoginPage() {
           <p className="mt-4 text-center text-[11px] text-slate-400">
             Las credenciales demo se crean automáticamente con los datos de ejemplo.
           </p>
+          <p className="mt-1 text-center font-mono text-[10px] text-slate-400">API: {apiLabel()}</p>
         </div>
       </div>
     </div>
