@@ -9,7 +9,10 @@ import { useToast } from "@/components/toast";
 import { Button, Field, Input, cn } from "@/components/ui";
 import { API_BASE, ApiError, api } from "@/lib/api";
 
-type HealthResponse = { status: string; database: { ready: boolean; driver: string; error?: string } };
+type HealthResponse = {
+  status: string;
+  database: { ready: boolean; reachable: boolean; pending: boolean; driver: string; error?: string };
+};
 
 /** Texto legible de la URL del backend que está usando el frontend. */
 function apiLabel(): string {
@@ -53,7 +56,9 @@ export default function LoginPage() {
     retry: false,
     refetchOnWindowFocus: false,
   });
-  const backendReady = !health.isError && health.data?.database?.ready === true;
+  const backendReachable = !health.isError && health.data?.database?.reachable === true;
+  const backendReady = backendReachable && health.data?.database?.ready === true;
+  const backendPending = backendReachable && health.data?.database?.pending === true;
   const backendProblem = health.isError ? describeBackendProblem(health.error) : null;
 
   useEffect(() => {
@@ -137,7 +142,17 @@ export default function LoginPage() {
               Ingresa con tu cuenta para acceder al sistema.
             </p>
 
-            {!health.isLoading && !backendReady ? (
+            {!health.isLoading && backendPending ? (
+              <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-900">
+                <p className="font-semibold">Preparando la base de datos…</p>
+                <p className="mt-0.5">
+                  Se están creando las tablas y los datos de demostración. Espera unos segundos y
+                  vuelve a intentar.
+                </p>
+              </div>
+            ) : null}
+
+            {!health.isLoading && !backendReachable ? (
               <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
                 <p className="font-semibold">El backend no está disponible</p>
                 <p className="mt-0.5">{backendProblem}</p>
@@ -146,6 +161,10 @@ export default function LoginPage() {
                     {health.data.database.error}
                   </p>
                 ) : null}
+                <p className="mt-1 text-[10px] text-amber-700">
+                  En el plan gratuito de Render el servicio se suspende sin tráfico: el primer
+                  acceso puede tardar hasta un minuto.
+                </p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <button
                     type="button"

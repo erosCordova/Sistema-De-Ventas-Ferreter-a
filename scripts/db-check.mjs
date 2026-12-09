@@ -9,7 +9,7 @@
  */
 const base = (process.env.API_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, "");
 
-const response = await fetch(`${base}/api/health`).catch((error) => {
+const response = await fetch(`${base}/api/health?full=1`).catch((error) => {
   console.error("✖ API inaccesible:", error.message);
   process.exit(1);
 });

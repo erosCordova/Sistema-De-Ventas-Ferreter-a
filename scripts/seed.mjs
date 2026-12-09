@@ -14,7 +14,7 @@ const base = (process.env.API_URL ?? "http://127.0.0.1:3000").replace(/\/+$/, ""
 console.log(`→ Inicializando KARDEX en ${base}/api/health`);
 
 try {
-  const response = await fetch(`${base}/api/health`);
+  const response = await fetch(`${base}/api/health?full=1`);
   const body = await response.json();
 
   if (!response.ok || body?.database?.ready !== true) {
