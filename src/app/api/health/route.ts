@@ -16,4 +16,4 @@ export const GET = api(async () => {
     },
     status.ready ? 200 : 503,
   );
-}, { public: true });
+}, { public: true, skipBootstrap: true });

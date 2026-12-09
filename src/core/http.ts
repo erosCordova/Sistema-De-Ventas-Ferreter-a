@@ -87,14 +87,17 @@ function errorResponse(error: unknown, request: Request): Response {
  * Envoltorio único de los route handlers: CORS, base de datos lista,
  * autenticación JWT por rol y traducción de errores a JSON.
  */
-export function api(handler: ApiHandler, options: { roles?: Role[]; public?: boolean } = {}) {
+export function api(
+  handler: ApiHandler,
+  options: { roles?: Role[]; public?: boolean; skipBootstrap?: boolean } = {},
+) {
   return async (request: Request, context: RouteParams): Promise<Response> => {
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
 
     try {
-      await ensureDatabase();
+      if (!options.skipBootstrap) await ensureDatabase();
 
       let user: SessionUser | null = null;
       const token = bearerToken(request);
