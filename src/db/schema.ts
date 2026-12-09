@@ -1,0 +1,319 @@
+import { relations } from "drizzle-orm";
+import {
+  boolean,
+  index,
+  integer,
+  numeric,
+  pgEnum,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+
+/* ------------------------------------------------------------------ */
+/* Enumeraciones                                                       */
+/* ------------------------------------------------------------------ */
+
+export const userRoleEnum = pgEnum("user_role", ["admin", "vendedor", "almacenero"]);
+export const saleStatusEnum = pgEnum("sale_status", ["completada", "anulada"]);
+export const purchaseStatusEnum = pgEnum("purchase_status", ["registrada", "anulada"]);
+export const returnTypeEnum = pgEnum("return_type", ["venta", "compra"]);
+export const cashKindEnum = pgEnum("cash_kind", ["ingreso", "egreso"]);
+export const cashMethodEnum = pgEnum("cash_method", [
+  "efectivo",
+  "tarjeta",
+  "yape",
+  "transferencia",
+]);
+export const cashSourceEnum = pgEnum("cash_source", ["venta", "compra", "devolucion", "manual"]);
+export const kardexKindEnum = pgEnum("kardex_kind", ["entrada", "salida", "ajuste"]);
+export const kardexRefEnum = pgEnum("kardex_ref", [
+  "venta",
+  "compra",
+  "devolucion",
+  "ajuste",
+  "inventario",
+]);
+
+/* ------------------------------------------------------------------ */
+/* Usuarios                                                            */
+/* ------------------------------------------------------------------ */
+
+export const users = pgTable(
+  "users",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    email: text("email").notNull(),
+    passwordHash: text("password_hash").notNull(),
+    role: userRoleEnum("role").notNull().default("vendedor"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("users_email_unique").on(table.email)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Proveedores                                                         */
+/* ------------------------------------------------------------------ */
+
+export const suppliers = pgTable(
+  "suppliers",
+  {
+    id: serial("id").primaryKey(),
+    name: text("name").notNull(),
+    ruc: text("ruc").notNull(),
+    contactName: text("contact_name"),
+    phone: text("phone"),
+    email: text("email"),
+    address: text("address"),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("suppliers_ruc_unique").on(table.ruc)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Productos (catálogo + stock + costo promedio)                       */
+/* ------------------------------------------------------------------ */
+
+export const products = pgTable(
+  "products",
+  {
+    id: serial("id").primaryKey(),
+    sku: text("sku").notNull(),
+    name: text("name").notNull(),
+    category: text("category").notNull().default("General"),
+    unit: text("unit").notNull().default("UND"),
+    price: numeric("price", { precision: 14, scale: 2 }).notNull().default("0"),
+    cost: numeric("cost", { precision: 14, scale: 4 }).notNull().default("0"),
+    stock: integer("stock").notNull().default(0),
+    minStock: integer("min_stock").notNull().default(0),
+    active: boolean("active").notNull().default(true),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("products_sku_unique").on(table.sku),
+    index("products_name_idx").on(table.name),
+  ],
+);
+
+/* ------------------------------------------------------------------ */
+/* Ventas                                                              */
+/* ------------------------------------------------------------------ */
+
+export const sales = pgTable(
+  "sales",
+  {
+    id: serial("id").primaryKey(),
+    number: text("number"),
+    customerName: text("customer_name").notNull().default("Cliente varios"),
+    customerDoc: text("customer_doc"),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"),
+    igv: numeric("igv", { precision: 14, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    method: cashMethodEnum("method").notNull().default("efectivo"),
+    status: saleStatusEnum("status").notNull().default("completada"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("sales_number_unique").on(table.number),
+    index("sales_created_idx").on(table.createdAt),
+  ],
+);
+
+export const saleItems = pgTable(
+  "sale_items",
+  {
+    id: serial("id").primaryKey(),
+    saleId: integer("sale_id")
+      .notNull()
+      .references(() => sales.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    lineSubtotal: numeric("line_subtotal", { precision: 14, scale: 2 }).notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+  },
+  (table) => [index("sale_items_sale_idx").on(table.saleId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Compras                                                             */
+/* ------------------------------------------------------------------ */
+
+export const purchases = pgTable(
+  "purchases",
+  {
+    id: serial("id").primaryKey(),
+    number: text("number"),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    documentType: text("document_type").notNull().default("Factura"),
+    documentNumber: text("document_number"),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull().default("0"),
+    igv: numeric("igv", { precision: 14, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    method: cashMethodEnum("method").notNull().default("efectivo"),
+    status: purchaseStatusEnum("status").notNull().default("registrada"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("purchases_number_unique").on(table.number),
+    index("purchases_created_idx").on(table.createdAt),
+  ],
+);
+
+export const purchaseItems = pgTable(
+  "purchase_items",
+  {
+    id: serial("id").primaryKey(),
+    purchaseId: integer("purchase_id")
+      .notNull()
+      .references(() => purchases.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+    lineSubtotal: numeric("line_subtotal", { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [index("purchase_items_purchase_idx").on(table.purchaseId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Devoluciones                                                        */
+/* ------------------------------------------------------------------ */
+
+export const returns = pgTable(
+  "returns",
+  {
+    id: serial("id").primaryKey(),
+    number: text("number"),
+    type: returnTypeEnum("type").notNull(),
+    referenceId: integer("reference_id").notNull(),
+    referenceNumber: text("reference_number"),
+    reason: text("reason").notNull(),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull().default("0"),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("returns_type_reference_idx").on(table.type, table.referenceId)],
+);
+
+export const returnItems = pgTable(
+  "return_items",
+  {
+    id: serial("id").primaryKey(),
+    returnId: integer("return_id")
+      .notNull()
+      .references(() => returns.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    lineSubtotal: numeric("line_subtotal", { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [index("return_items_return_idx").on(table.returnId)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Caja                                                                */
+/* ------------------------------------------------------------------ */
+
+export const cashMovements = pgTable(
+  "cash_movements",
+  {
+    id: serial("id").primaryKey(),
+    kind: cashKindEnum("kind").notNull(),
+    method: cashMethodEnum("method").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }).notNull(),
+    concept: text("concept").notNull(),
+    source: cashSourceEnum("source").notNull().default("manual"),
+    referenceId: integer("reference_id"),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("cash_created_idx").on(table.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Kardex (movimientos de almacén)                                     */
+/* ------------------------------------------------------------------ */
+
+export const kardexMovements = pgTable(
+  "kardex_movements",
+  {
+    id: serial("id").primaryKey(),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    kind: kardexKindEnum("kind").notNull(),
+    reason: text("reason").notNull(),
+    quantity: integer("quantity").notNull(),
+    balance: integer("balance").notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+    totalValue: numeric("total_value", { precision: 14, scale: 2 }).notNull(),
+    referenceType: kardexRefEnum("reference_type").notNull().default("ajuste"),
+    referenceId: integer("reference_id"),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("kardex_product_idx").on(table.productId, table.createdAt)],
+);
+
+/* ------------------------------------------------------------------ */
+/* Relaciones                                                          */
+/* ------------------------------------------------------------------ */
+
+export const salesRelations = relations(sales, ({ many, one }) => ({
+  items: many(saleItems),
+  user: one(users, { fields: [sales.userId], references: [users.id] }),
+}));
+
+export const saleItemsRelations = relations(saleItems, ({ one }) => ({
+  sale: one(sales, { fields: [saleItems.saleId], references: [sales.id] }),
+  product: one(products, { fields: [saleItems.productId], references: [products.id] }),
+}));
+
+export const purchasesRelations = relations(purchases, ({ many, one }) => ({
+  items: many(purchaseItems),
+  supplier: one(suppliers, { fields: [purchases.supplierId], references: [suppliers.id] }),
+}));
+
+export const purchaseItemsRelations = relations(purchaseItems, ({ one }) => ({
+  purchase: one(purchases, { fields: [purchaseItems.purchaseId], references: [purchases.id] }),
+  product: one(products, { fields: [purchaseItems.productId], references: [products.id] }),
+}));
+
+export const kardexRelations = relations(kardexMovements, ({ one }) => ({
+  product: one(products, { fields: [kardexMovements.productId], references: [products.id] }),
+}));
+
+export type User = typeof users.$inferSelect;
+export type Product = typeof products.$inferSelect;
+export type Supplier = typeof suppliers.$inferSelect;
+export type Sale = typeof sales.$inferSelect;
+export type SaleItem = typeof saleItems.$inferSelect;
+export type Purchase = typeof purchases.$inferSelect;
+export type CashMovement = typeof cashMovements.$inferSelect;
+export type KardexMovement = typeof kardexMovements.$inferSelect;

@@ -1,0 +1,163 @@
+import { ZodError, type ZodType } from "zod";
+import { bearerToken, verifyToken, type Role, type SessionUser } from "./auth";
+import { AppError, badRequest, forbidden, unauthorized } from "./errors";
+import { env } from "./env";
+import { ensureDatabase } from "@/db/bootstrap";
+
+export type RouteParams = { params: Promise<Record<string, string>> };
+export type ApiHandler = (
+  request: Request,
+  context: RouteParams,
+  user: SessionUser | null,
+) => Promise<unknown>;
+
+export function corsHeaders(request: Request): Record<string, string> {
+  const origin = request.headers.get("origin");
+  const allowed =
+    !origin || env.corsOrigins.length === 0 || env.corsOrigins.includes(origin.replace(/\/$/, ""));
+
+  return {
+    "Access-Control-Allow-Origin": allowed ? origin ?? "*" : env.corsOrigins[0] ?? "",
+    "Access-Control-Allow-Methods": "GET,POST,PATCH,PUT,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type,Authorization",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function withCors(response: Response, request: Request): Response {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(corsHeaders(request))) {
+    if (value) headers.set(key, value);
+  }
+  return new Response(response.body, { status: response.status, headers });
+}
+
+export function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
+}
+
+function errorResponse(error: unknown, request: Request): Response {
+  if (error instanceof AppError) {
+    return withCors(
+      json({ error: { message: error.message, code: error.code, details: error.details } }, error.status),
+      request,
+    );
+  }
+  if (error instanceof ZodError) {
+    return withCors(
+      json(
+        {
+          error: {
+            message: "Datos inválidos",
+            code: "validacion",
+            details: error.issues.map((issue) => ({
+              path: issue.path.join("."),
+              message: issue.message,
+            })),
+          },
+        },
+        422,
+      ),
+      request,
+    );
+  }
+  console.error("[api]", error);
+  const cause = (error as { cause?: unknown })?.cause;
+  const causeMessage = cause instanceof Error ? cause.message : undefined;
+  const message = error instanceof Error ? error.message : "Error inesperado";
+  return withCors(
+    json(
+      {
+        error: {
+          message: `Error interno: ${message}${causeMessage ? ` (${causeMessage})` : ""}`,
+          code: "interno",
+        },
+      },
+      500,
+    ),
+    request,
+  );
+}
+
+/**
+ * Envoltorio único de los route handlers: CORS, base de datos lista,
+ * autenticación JWT por rol y traducción de errores a JSON.
+ */
+export function api(handler: ApiHandler, options: { roles?: Role[]; public?: boolean } = {}) {
+  return async (request: Request, context: RouteParams): Promise<Response> => {
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: corsHeaders(request) });
+    }
+
+    try {
+      await ensureDatabase();
+
+      let user: SessionUser | null = null;
+      const token = bearerToken(request);
+      if (token) user = await verifyToken(token);
+
+      if (!options.public) {
+        if (!user) throw unauthorized();
+        if (options.roles && !options.roles.includes(user.role)) throw forbidden();
+      }
+
+      const result = await handler(request, context, user);
+      if (result instanceof Response) return withCors(result, request);
+      return withCors(json(result ?? { ok: true }), request);
+    } catch (error) {
+      return errorResponse(error, request);
+    }
+  };
+}
+
+export async function readJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
+  let payload: unknown;
+  try {
+    payload = await request.json();
+  } catch {
+    throw badRequest("El cuerpo de la petición debe ser JSON válido");
+  }
+  const parsed = schema.safeParse(payload);
+  if (!parsed.success) {
+    throw new AppError(422, "Datos inválidos", "validacion", {
+      issues: parsed.error.issues.map((issue) => ({
+        path: issue.path.join("."),
+        message: issue.message,
+      })),
+    });
+  }
+  return parsed.data;
+}
+
+export function query(request: Request): URLSearchParams {
+  return new URL(request.url).searchParams;
+}
+
+export function queryValue(request: Request, key: string): string | undefined {
+  const value = query(request).get(key);
+  return value === null || value === "" ? undefined : value;
+}
+
+export function queryBoolean(request: Request, key: string): boolean | undefined {
+  const value = queryValue(request, key);
+  if (value === undefined) return undefined;
+  return ["1", "true", "si", "sí", "yes"].includes(value.toLowerCase());
+}
+
+export function queryNumber(request: Request, key: string): number | undefined {
+  const value = queryValue(request, key);
+  if (value === undefined) return undefined;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+export async function routeId(context: RouteParams): Promise<number> {
+  const params = await context.params;
+  const id = Number(params.id ?? params.productId ?? params.referenceId);
+  if (!Number.isInteger(id) || id <= 0) throw badRequest("Identificador inválido");
+  return id;
+}

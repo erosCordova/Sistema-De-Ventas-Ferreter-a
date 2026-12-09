@@ -1,0 +1,42 @@
+# Render Blueprint — KARDEX (backend + PostgreSQL)
+# Despliegue: dashboard.render.com → New + → Blueprint → selecciona este repo.
+# Render crea la base de datos, el servicio web y las variables de entorno.
+
+services:
+  - type: web
+    name: kardex-api
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: .
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm run start -- --hostname 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: 22.22.3
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kardex-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_TTL
+        value: 12h
+      - key: KARDEX_AUTO_SETUP
+        value: "true"
+      - key: KARDEX_SEED_DEMO
+        value: "true"
+      # Dominio del frontend en Vercel (se completa después del primer deploy
+      # de Vercel: https://<proyecto>.vercel.app). Vacío = permite cualquier origen.
+      - key: CORS_ORIGIN
+        sync: false
+
+databases:
+  - name: kardex-db
+    plan: free
+    databaseName: kardex
+    user: kardex
+    region: oregon
