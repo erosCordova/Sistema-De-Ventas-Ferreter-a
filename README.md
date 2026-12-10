@@ -71,20 +71,31 @@ npm run db:generate # nueva migración Drizzle + DDL embebido
 
 ## Despliegue
 
-Arquitectura desplegada: **backend + PostgreSQL en Render** y **frontend en Vercel**, ambos desde
-este mismo repositorio. El frontend consume la API mediante `NEXT_PUBLIC_API_URL`.
+Arquitectura desplegada: **backend en Render**, **PostgreSQL en Neon** y **frontend en Vercel**,
+todo desde este mismo repositorio. El frontend consume la API mediante `NEXT_PUBLIC_API_URL`.
 
-### 1. Backend en Render (con base de datos)
+### 0. Base de datos en Neon
 
-El archivo [`render.yaml`](render.yaml) define el Blueprint (servicio web + PostgreSQL):
+1. [neon.tech](https://neon.tech) → crea un proyecto (región **AWS us-west-2 / Oregon**, la misma de
+   Render, para minimizar latencia) y una base llamada `kardex`.
+2. En **Connect** copia la cadena:
+   `postgresql://usuario:clave@ep-xxxx-pooler.us-west-2.aws.neon.tech/kardex?sslmode=require`
+   (sirve tanto la *pooled* como la directa; el código ya fuerza TLS para hosts remotos).
+3. Esa cadena es el valor de `DATABASE_URL` en el paso siguiente. El esquema y los datos demo se
+   crean solos en el primer arranque.
+
+### 1. Backend en Render (solo el servicio Node)
+
+El archivo [`render.yaml`](render.yaml) define el Blueprint de **un único servicio web** (`kardex-api`);
+no crea ninguna base de datos propia:
 
 1. Entra a [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**.
-2. Conecta `erosCordova/Sistema-De-Ventas-Ferreter-a` y elige la rama a desplegar.
-3. Render crea `kardex-db` (PostgreSQL) y `kardex-api` (Node), genera `JWT_SECRET` y conecta
-   `DATABASE_URL` automáticamente. El healthcheck es `/api/health`.
-4. Al terminar tendrás una URL tipo `https://kardex-api.onrender.com`.
-5. En **Environment** del servicio, define `CORS_ORIGIN` con el dominio de Vercel
-   (ej. `https://kardex.vercel.app`).
+2. Conecta `erosCordova/Sistema-De-Ventas-Ferreter-a`, rama `main`.
+3. Pon un nombre al Blueprint (ej. `kardex`) y, como `DATABASE_URL` está marcada `sync: false`,
+   Render te pedirá **pegar la cadena de Neon** antes de desplegar. `JWT_SECRET` se genera solo.
+4. Al terminar tendrás una URL tipo `https://kardex-api.onrender.com` y el healthcheck
+   `/api/health` debe responder `{"status":"ok"}`.
+5. Si cambias de base de datos después: **Environment** → `DATABASE_URL` → guardar (redespliega).
 
 El primer request aplica el esquema y siembra los datos demo (`KARDEX_AUTO_SETUP=true`).
 
