@@ -1,6 +1,11 @@
-# Render Blueprint — KARDEX (backend + PostgreSQL)
+# Render Blueprint — KARDEX (solo el backend Node)
 # Despliegue: dashboard.render.com → New + → Blueprint → selecciona este repo.
-# Render crea la base de datos, el servicio web y las variables de entorno.
+#
+# La base de datos NO se crea aquí: se usa PostgreSQL externo (Neon).
+# `DATABASE_URL` tiene `sync: false`, así que Render te pedirá pegarla en la
+# pantalla de creación del Blueprint (o luego en Environment → Add variable).
+# Cadena a pegar (Neon → Connection string, con sslmode=require):
+#   postgresql://usuario:clave@ep-xxxx-pooler.us-east-2.aws.neon.tech/kardex?sslmode=require
 
 services:
   - type: web
@@ -17,10 +22,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.22.3
+      # Se pega manualmente en Render: cadena de conexión de Neon.
       - key: DATABASE_URL
-        fromDatabase:
-          name: kardex-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: JWT_TTL
@@ -32,11 +36,4 @@ services:
       # Dominios del frontend en Vercel (producción y alias de rama).
       # Puedes agregar más orígenes separados por coma.
       - key: CORS_ORIGIN
-        value: https://kardex-sistema-ventas-erosss.vercel.app,https://kardex-sistema-ventas-git-arena-142cd719-sistema-4fc5ca-erosss.vercel.app
-
-databases:
-  - name: kardex-db
-    plan: free
-    databaseName: kardex
-    user: kardex
-    region: oregon
+        value: https://kardex-sistema-ventas.vercel.app,https://kardex-sistema-ventas-erosss.vercel.app,https://kardex-sistema-ventas-git-main-erosss.vercel.app,https://kardex-sistema-ventas-git-arena-142cd719-sistema-4fc5ca-erosss.vercel.app

@@ -268,9 +268,10 @@ Cobertura actual: 18 pruebas en verde.
 
 ## 9. Despliegue: Render + Vercel
 
-### 9.1 Backend + PostgreSQL en Render
+### 9.1 Base de datos en Neon + backend en Render
 
-El repositorio incluye [`render.yaml`](../render.yaml):
+La base de datos vive en **Neon** (PostgreSQL administrado, sin caducidad en el plan gratuito).
+[`render.yaml`](../render.yaml) define **solo el servicio web**, sin `databases:`:
 
 ```yaml
 services:
@@ -283,29 +284,33 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: DATABASE_URL
-        fromDatabase: { name: kardex-db, property: connectionString }
+        sync: false        # se pega la cadena de Neon al crear el Blueprint
       - key: JWT_SECRET
         generateValue: true
-databases:
-  - name: kardex-db
-    plan: free
 ```
 
 Pasos:
 
-1. **New +** → **Blueprint** en el dashboard de Render e importa el repositorio.
-2. Selecciona la rama con el código y confirma los recursos (`kardex-api`, `kardex-db`).
-3. Render ejecuta `npm ci --include=dev && npm run build`, arranca con `next start` y valida
-   `/api/health`. El primer request aplica el esquema y siembra los datos demo.
-4. Copia la URL pública (`https://kardex-api.onrender.com`).
-5. En **Environment** agrega `CORS_ORIGIN` con el dominio del frontend.
+1. **Neon** → crea el proyecto y la base `kardex` (región AWS us-west-2/Oregon, igual que Render).
+   Copia la *connection string* con `?sslmode=require`.
+2. **New +** → **Blueprint** en Render, importa el repositorio y usa la rama `main`.
+3. Nombra el Blueprint (ej. `kardex`). Render pedirá el valor de `DATABASE_URL` porque tiene
+   `sync: false`: pega ahí la cadena de Neon.
+4. Render ejecuta `npm ci --include=dev && npm run build`, arranca con `next start` y valida
+   `/api/health`. El primer request aplica el esquema y siembra los datos demo
+   (`KARDEX_AUTO_SETUP=true`), sobre la base de Neon.
+5. Copia la URL pública (`https://kardex-api.onrender.com`) y úsala en `NEXT_PUBLIC_API_URL`.
+6. En **Environment** ajusta `CORS_ORIGIN` con el dominio final del frontend.
 
 Notas del plan gratuito:
 
-- El servicio se suspende tras ~15 minutos sin tráfico; el primer request tarda ~30-60 s. El
-  healthcheck lo mantiene despierto mientras haya actividad.
+- El servicio de Render se suspende tras ~15 minutos sin tráfico; el primer request tarda ~30-60 s.
 - La instancia tiene 512 MB de RAM: suficiente para este proyecto (build ~20 s).
-- La base gratuita caduca a los 30 días; exporta un backup antes (`pg_dump`).
+- Neon gratuito: ~0,5 GB por proyecto y *scale to zero* (despierta en <1 s). No caduca, pero si el
+  proyecto queda inactivo conviene revisar el panel de Neon. Exporta un backup con `pg_dump`
+  cuando haya datos reales.
+- No se crea ninguna base en Render, así que no se consume la única instancia gratuita de Postgres
+  de Render (ni sus 30 días de caducidad).
 
 ### 9.2 Frontend en Vercel
 
@@ -313,7 +318,7 @@ Notas del plan gratuito:
 2. Variables (Production y Preview):
    - `NEXT_PUBLIC_API_URL` = URL del backend en Render *(sin barra final)*.
    - `JWT_SECRET` = mismo valor de Render.
-   - `DATABASE_URL` = cadena de `kardex-db` *(opcional; habilita el `/api` propio de Vercel como
+   - `DATABASE_URL` = cadena de Neon *(opcional; habilita el `/api` propio de Vercel como
      respaldo)*.
 3. Deploy. Verifica que el login responda y que el panel cargue métricas.
 
@@ -321,7 +326,7 @@ Notas del plan gratuito:
 
 ### 9.3 Orden recomendado y checklist
 
-1. Desplegar Render (backend + base).
+1. Crear la base en Neon y desplegar Render apuntando a ella.
 2. Obtener la URL y comprobar `GET /api/health` ⇒ `"status": "ok"`.
 3. Configurar `NEXT_PUBLIC_API_URL` en Vercel y desplegar.
 4. Fijar `CORS_ORIGIN` en Render con el dominio final de Vercel y redesplegar el backend.
