@@ -1,4 +1,4 @@
-import { asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { kardexMovements, products, users } from "@/db/schema";
 import { notFound } from "@/core/errors";
