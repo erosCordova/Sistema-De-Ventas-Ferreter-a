@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { kardexMovements, products, users } from "@/db/schema";
 import { notFound } from "@/core/errors";
@@ -63,7 +63,15 @@ export async function getKardex(
     .where(and(eq(kardexMovements.productId, productId), lte(kardexMovements.createdAt, end)))
     .orderBy(asc(kardexMovements.createdAt), asc(kardexMovements.id));
 
+  const [futureMovement] = await db
+    .select({ id: kardexMovements.id })
+    .from(kardexMovements)
+    .where(and(eq(kardexMovements.productId, productId), gt(kardexMovements.createdAt, end)))
+    .orderBy(asc(kardexMovements.createdAt), asc(kardexMovements.id))
+    .limit(1);
+
   const dto = toProductDto(product);
+  const hasMovementHistory = rows.length > 0 || Boolean(futureMovement);
   const allMovements: KardexMovementDto[] = rows.map((row) => ({
     id: row.id,
     kind: row.kind,
@@ -98,11 +106,11 @@ export async function getKardex(
   // historial (datos antiguos), se conserva el stock del catálogo como base.
   const initialBalance = beforePeriod.length > 0
     ? beforePeriod[beforePeriod.length - 1].balance
-    : allMovements.length > 0
+    : hasMovementHistory
       ? 0
       : dto.stock;
-  const finalBalance = latestAtClose?.balance ?? dto.stock;
-  const costAtClose = latestAtClose?.unitCost ?? dto.cost;
+  const finalBalance = latestAtClose?.balance ?? (hasMovementHistory ? 0 : dto.stock);
+  const costAtClose = latestAtClose?.unitCost ?? (hasMovementHistory ? 0 : dto.cost);
 
   return {
     product: dto,
