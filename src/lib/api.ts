@@ -1,11 +1,15 @@
 import { clearSession, getToken } from "./session";
 
 /**
- * Base de la API. En producción el frontend (Vercel) apunta al backend de
- * Render mediante NEXT_PUBLIC_API_URL; en local, a las rutas /api del mismo
- * servidor.
+ * En Vercel las peticiones pasan por un proxy del mismo dominio para evitar
+ * bloqueos CORS y conexiones directas del navegador a Render. Next.js reenvía
+ * /api-proxy/* al backend indicado por NEXT_PUBLIC_API_URL.
+ *
+ * En desarrollo o en el propio servicio Render se mantienen las rutas locales.
  */
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "");
+export const API_BASE = process.env.NEXT_PUBLIC_API_URL
+  ? "/api-proxy"
+  : "";
 
 export class ApiError extends Error {
   status: number;
