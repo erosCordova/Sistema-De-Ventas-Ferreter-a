@@ -121,6 +121,15 @@ describe("inventario y compras", () => {
     expect(emptyFutureRange.totals.initialBalance).toBe(20);
     expect(emptyFutureRange.totals.finalBalance).toBe(20);
     expect(emptyFutureRange.totals.stockValue).toBe(500);
+
+    const beforeFirstMovement = await getKardex(productId, {
+      from: "2000-01-01",
+      to: "2000-01-31",
+    });
+    expect(beforeFirstMovement.movements).toHaveLength(0);
+    expect(beforeFirstMovement.totals.initialBalance).toBe(0);
+    expect(beforeFirstMovement.totals.finalBalance).toBe(0);
+    expect(beforeFirstMovement.totals.stockValue).toBe(0);
   });
 });
 
