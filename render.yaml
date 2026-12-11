@@ -4,8 +4,8 @@
 # La base de datos NO se crea aquí: se usa PostgreSQL externo (Neon).
 # `DATABASE_URL` tiene `sync: false`, así que Render te pedirá pegarla en la
 # pantalla de creación del Blueprint (o luego en Environment → Add variable).
-# Cadena a pegar (Neon → Connection string, con sslmode=require):
-#   postgresql://usuario:clave@ep-xxxx-pooler.us-east-2.aws.neon.tech/kardex?sslmode=require
+# Cadena de conexión de Neon con validación de certificado (sslmode=verify-full):
+#   postgresql://usuario:clave@ep-xxxx-pooler.c-8.us-east-2.aws.neon.tech/neondb?sslmode=verify-full
 
 services:
   - type: web
