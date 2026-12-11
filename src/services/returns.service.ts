@@ -14,7 +14,7 @@ import {
 } from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { conflict, notFound } from "@/core/errors";
-import { computeTotals, round2, round4, toNumber } from "@/core/money";
+import { computeTotals, round2, round4, toNumber, weightedAverageCost } from "@/core/money";
 import { rangeBounds } from "@/core/dates";
 import type { ReturnInput } from "@/schemas/commerce";
 
@@ -149,6 +149,21 @@ async function returnedQuantities(
  * documento, el comprobante pasa a estado anulado.
  */
 export async function createReturn(input: ReturnInput, user: SessionUser): Promise<ReturnDto> {
+  // Consolida líneas repetidas para que una misma devolución no valide dos
+  // veces contra el mismo saldo pendiente ni duplique el stock reingresado.
+  const requestedQuantities = new Map<number, number>();
+  for (const item of input.items) {
+    const quantity = (requestedQuantities.get(item.productId) ?? 0) + item.quantity;
+    if (quantity > 100_000) {
+      throw conflict("La cantidad acumulada por producto supera el máximo permitido");
+    }
+    requestedQuantities.set(item.productId, quantity);
+  }
+  const requestedItems = [...requestedQuantities.entries()].map(([productId, quantity]) => ({
+    productId,
+    quantity,
+  }));
+
   const db = await getDb();
 
   const returnId = await db.transaction(async (tx) => {
@@ -165,7 +180,7 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
       const soldByProduct = new Map(sold.map((item) => [item.productId, item]));
       const alreadyReturned = await returnedQuantities(tx, "venta", sale.id);
 
-      const prepared = input.items.map((item) => {
+      const prepared = requestedItems.map((item) => {
         const soldItem = soldByProduct.get(item.productId);
         if (!soldItem) throw conflict(`El producto ${item.productId} no pertenece a la venta`);
         const available = soldItem.quantity - (alreadyReturned.get(item.productId) ?? 0);
@@ -223,9 +238,15 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
         });
 
         const newStock = product.stock + item.quantity;
+        const newCost = weightedAverageCost(
+          product.stock,
+          toNumber(product.cost),
+          item.quantity,
+          item.unitCost,
+        );
         await tx
           .update(products)
-          .set({ stock: newStock, updatedAt: new Date() })
+          .set({ stock: newStock, cost: String(newCost), updatedAt: new Date() })
           .where(eq(products.id, product.id));
 
         await tx.insert(kardexMovements).values({
@@ -235,7 +256,7 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
           quantity: item.quantity,
           balance: newStock,
           unitCost: String(round4(item.unitCost)),
-          totalValue: String(round2(newStock * item.unitCost)),
+          totalValue: String(round2(newStock * newCost)),
           referenceType: "devolucion",
           referenceId: created.id,
           userId: user.id,
@@ -278,7 +299,7 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
     const boughtByProduct = new Map(bought.map((item) => [item.productId, item]));
     const alreadyReturned = await returnedQuantities(tx, "compra", purchase.id);
 
-    const prepared = input.items.map((item) => {
+    const prepared = requestedItems.map((item) => {
       const boughtItem = boughtByProduct.get(item.productId);
       if (!boughtItem) throw conflict(`El producto ${item.productId} no pertenece a la compra`);
       const available = boughtItem.quantity - (alreadyReturned.get(item.productId) ?? 0);
@@ -341,6 +362,9 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
       });
 
       const newStock = product.stock - item.quantity;
+      // El reembolso usa el costo original de la compra; la salida del
+      // inventario se valoriza al costo promedio vigente del almacén.
+      const currentCost = round4(toNumber(product.cost));
       await tx
         .update(products)
         .set({ stock: newStock, updatedAt: new Date() })
@@ -352,8 +376,8 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
         reason: `Devolución ${number} (compra ${purchase.number})`,
         quantity: item.quantity,
         balance: newStock,
-        unitCost: String(round4(item.unitCost)),
-        totalValue: String(round2(newStock * item.unitCost)),
+        unitCost: String(currentCost),
+        totalValue: String(round2(newStock * currentCost)),
         referenceType: "devolucion",
         referenceId: created.id,
         userId: user.id,
