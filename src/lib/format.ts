@@ -36,7 +36,7 @@ export const percent = (value: number): string => `${value.toFixed(1)} %`;
 function displayDate(value: string | Date): Date {
   if (typeof value === "string") {
     const dateOnly = value.trim();
-    if (/^\\d{4}-\\d{2}-\\d{2}$/.test(dateOnly)) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) {
       // Una fecha SQL sin hora representa medianoche en Lima, no medianoche UTC.
       return parseDay(dateOnly) ?? new Date(value);
     }
