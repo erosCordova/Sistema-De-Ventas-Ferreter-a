@@ -101,7 +101,7 @@ export default function KardexPage() {
             <StatCard
               label="Saldo final"
               value={`${integer(detail.totals.finalBalance)} ${detail.product.unit}`}
-              hint={`Stock actual: ${detail.product.stock}`}
+              hint={`Stock actual: ${detail.product.stock} · corte histórico`}
               tone="indigo"
             />
             <StatCard

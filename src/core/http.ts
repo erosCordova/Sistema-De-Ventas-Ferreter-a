@@ -1,5 +1,6 @@
 import { ZodError, type ZodType } from "zod";
 import { bearerToken, verifyToken, type Role, type SessionUser } from "./auth";
+import { getSessionUser } from "@/services/auth.service";
 import { AppError, badRequest, forbidden, unauthorized } from "./errors";
 import { env } from "./env";
 import { ensureDatabase } from "@/db/bootstrap";
@@ -101,7 +102,11 @@ export function api(
 
       let user: SessionUser | null = null;
       const token = bearerToken(request);
-      if (token) user = await verifyToken(token);
+      if (token) {
+        const claims = await verifyToken(token);
+        // Revalida estado y rol contra PostgreSQL en cada petición protegida.
+        user = await getSessionUser(claims.id);
+      }
 
       if (!options.public) {
         if (!user) throw unauthorized();

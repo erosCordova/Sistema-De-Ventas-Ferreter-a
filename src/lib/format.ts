@@ -1,3 +1,5 @@
+import { todayInBusinessTimeZone } from "@/core/dates";
+
 const currencyFormatter = new Intl.NumberFormat("es-PE", {
   style: "currency",
   currency: "PEN",
@@ -8,12 +10,14 @@ const currencyFormatter = new Intl.NumberFormat("es-PE", {
 const numberFormatter = new Intl.NumberFormat("es-PE");
 
 const dateFormatter = new Intl.DateTimeFormat("es-PE", {
+  timeZone: "America/Lima",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
 });
 
 const dateTimeFormatter = new Intl.DateTimeFormat("es-PE", {
+  timeZone: "America/Lima",
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
@@ -35,10 +39,10 @@ export const date = (value: string | Date | null | undefined): string =>
 export const dateTime = (value: string | Date | null | undefined): string =>
   value ? dateTimeFormatter.format(new Date(value)) : "—";
 
-export const todayInput = (): string => new Date().toISOString().slice(0, 10);
+export const todayInput = (): string => todayInBusinessTimeZone();
 
 export const daysAgoInput = (days: number): string =>
-  new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  todayInBusinessTimeZone(new Date(Date.now() - days * 24 * 60 * 60 * 1000));
 
 export const METHOD_LABELS: Record<string, string> = {
   efectivo: "Efectivo",

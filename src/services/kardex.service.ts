@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, lte } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { kardexMovements, products, users } from "@/db/schema";
 import { notFound } from "@/core/errors";
@@ -41,6 +41,9 @@ export async function getKardex(
   if (!product) throw notFound("Producto no encontrado");
 
   const { start, end } = rangeBounds(filters.from, filters.to);
+
+  // Se leen todos los movimientos hasta el cierre para reconstruir el saldo
+  // de apertura, incluso cuando el período consultado no contiene movimientos.
   const rows = await db
     .select({
       id: kardexMovements.id,
@@ -57,17 +60,19 @@ export async function getKardex(
     })
     .from(kardexMovements)
     .innerJoin(users, eq(users.id, kardexMovements.userId))
-    .where(
-      and(
-        eq(kardexMovements.productId, productId),
-        gte(kardexMovements.createdAt, start),
-        lte(kardexMovements.createdAt, end),
-      ),
-    )
+    .where(and(eq(kardexMovements.productId, productId), lte(kardexMovements.createdAt, end)))
     .orderBy(asc(kardexMovements.createdAt), asc(kardexMovements.id));
 
+  const [futureMovement] = await db
+    .select({ id: kardexMovements.id })
+    .from(kardexMovements)
+    .where(and(eq(kardexMovements.productId, productId), gt(kardexMovements.createdAt, end)))
+    .orderBy(asc(kardexMovements.createdAt), asc(kardexMovements.id))
+    .limit(1);
+
   const dto = toProductDto(product);
-  const movements = rows.map((row) => ({
+  const hasMovementHistory = rows.length > 0 || Boolean(futureMovement);
+  const allMovements: KardexMovementDto[] = rows.map((row) => ({
     id: row.id,
     kind: row.kind,
     reason: row.reason,
@@ -81,23 +86,41 @@ export async function getKardex(
     createdAt: row.createdAt.toISOString(),
   }));
 
-  const entries = movements
+  const periodMovements = allMovements.filter((movement) => {
+    const timestamp = new Date(movement.createdAt).getTime();
+    return timestamp >= start.getTime() && timestamp <= end.getTime();
+  });
+  const beforePeriod = allMovements.filter(
+    (movement) => new Date(movement.createdAt).getTime() < start.getTime(),
+  );
+  const latestAtClose = allMovements.at(-1);
+
+  const entries = periodMovements
     .filter((movement) => movement.quantity > 0)
     .reduce((acc, movement) => acc + movement.quantity, 0);
-  const exits = movements
+  const exits = periodMovements
     .filter((movement) => movement.quantity < 0)
     .reduce((acc, movement) => acc + Math.abs(movement.quantity), 0);
-  const initialBalance = movements.length > 0 ? movements[0].balance - movements[0].quantity : 0;
+
+  // Si hay historial, el primer movimiento parte del saldo cero; si no hay
+  // historial (datos antiguos), se conserva el stock del catálogo como base.
+  const initialBalance = beforePeriod.length > 0
+    ? beforePeriod[beforePeriod.length - 1].balance
+    : hasMovementHistory
+      ? 0
+      : dto.stock;
+  const finalBalance = latestAtClose?.balance ?? (hasMovementHistory ? 0 : dto.stock);
+  const costAtClose = latestAtClose?.unitCost ?? (hasMovementHistory ? 0 : dto.cost);
 
   return {
     product: dto,
-    movements,
+    movements: periodMovements,
     totals: {
       entries,
       exits,
       initialBalance,
-      finalBalance: movements.length > 0 ? movements[movements.length - 1].balance : dto.stock,
-      stockValue: round2(dto.stock * dto.cost),
+      finalBalance,
+      stockValue: round2(finalBalance * costAtClose),
     },
   };
 }

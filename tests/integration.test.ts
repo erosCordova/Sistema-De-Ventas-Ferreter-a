@@ -26,6 +26,7 @@ let admin: SessionUser;
 let productId: number;
 let supplierId: number;
 let saleId: number;
+let purchaseId: number;
 
 beforeAll(async () => {
   const client = new PGlite();
@@ -97,6 +98,7 @@ describe("inventario y compras", () => {
       admin,
     );
 
+    purchaseId = purchase.id;
     expect(purchase.number).toBe("F001-000001");
     expect(purchase.subtotal).toBe(500);
     expect(purchase.igv).toBe(90);
@@ -110,6 +112,24 @@ describe("inventario y compras", () => {
     expect(kardex.totals.finalBalance).toBe(20);
     expect(kardex.movements[0].kind).toBe("entrada"); // ajuste inicial de +10
     expect(kardex.movements.length).toBe(2);
+
+    const emptyFutureRange = await getKardex(productId, {
+      from: "2099-01-01",
+      to: "2099-01-31",
+    });
+    expect(emptyFutureRange.movements).toHaveLength(0);
+    expect(emptyFutureRange.totals.initialBalance).toBe(20);
+    expect(emptyFutureRange.totals.finalBalance).toBe(20);
+    expect(emptyFutureRange.totals.stockValue).toBe(500);
+
+    const beforeFirstMovement = await getKardex(productId, {
+      from: "2000-01-01",
+      to: "2000-01-31",
+    });
+    expect(beforeFirstMovement.movements).toHaveLength(0);
+    expect(beforeFirstMovement.totals.initialBalance).toBe(0);
+    expect(beforeFirstMovement.totals.finalBalance).toBe(0);
+    expect(beforeFirstMovement.totals.stockValue).toBe(0);
   });
 });
 
@@ -163,12 +183,14 @@ describe("devoluciones y caja", () => {
         referenceId: saleId,
         reason: "Cliente devuelve el equipo",
         method: "efectivo",
-        items: [{ productId, quantity: 2 }],
+        items: [{ productId, quantity: 1 }, { productId, quantity: 1 }],
       },
       admin,
     );
 
     expect(result.total).toBe(236);
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].quantity).toBe(2);
 
     const [product] = (await listProducts({})).data.filter((item) => item.id === productId);
     expect(product.stock).toBe(20);
@@ -213,5 +235,32 @@ describe("panel", () => {
     expect(dashboard.inventory.value).toBe(500); // 20 unidades * costo 25
     expect(dashboard.inventory.products).toBe(1);
     expect(dashboard.inventory.lowStockCount).toBe(0);
+  });
+});
+
+describe("devoluciones de compra", () => {
+  it("valora una devolución al proveedor al costo promedio vigente", async () => {
+    const result = await createReturn(
+      {
+        type: "compra",
+        referenceId: purchaseId,
+        reason: "Devolución parcial al proveedor",
+        method: "transferencia",
+        items: [{ productId, quantity: 1 }],
+      },
+      admin,
+    );
+
+    expect(result.total).toBe(59);
+    const [product] = (await listProducts({})).data.filter((item) => item.id === productId);
+    expect(product.stock).toBe(19);
+    expect(product.cost).toBe(25);
+
+    const kardex = await getKardex(productId);
+    const lastMovement = kardex.movements[kardex.movements.length - 1];
+    expect(lastMovement.kind).toBe("salida");
+    expect(lastMovement.unitCost).toBe(25);
+    expect(lastMovement.totalValue).toBe(475);
+    expect(lastMovement.balance).toBe(19);
   });
 });

@@ -22,6 +22,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 22.22.3
+      - key: NODE_ENV
+        value: production
       # Se pega manualmente en Render: cadena de conexión de Neon.
       - key: DATABASE_URL
         sync: false
@@ -31,8 +33,14 @@ services:
         value: 12h
       - key: KARDEX_AUTO_SETUP
         value: "true"
+      # Nunca crear usuarios/productos demo en producción.
       - key: KARDEX_SEED_DEMO
-        value: "true"
+        value: "false"
+      # Se suministran una sola vez al crear el primer administrador.
+      - key: INITIAL_ADMIN_EMAIL
+        sync: false
+      - key: INITIAL_ADMIN_PASSWORD
+        sync: false
       # Dominios del frontend en Vercel (producción y alias de rama).
       # Puedes agregar más orígenes separados por coma.
       - key: CORS_ORIGIN
