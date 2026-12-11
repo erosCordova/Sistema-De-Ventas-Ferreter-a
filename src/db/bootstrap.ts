@@ -93,6 +93,27 @@ async function bootstrap(): Promise<void> {
   const db = await getDb();
   lastError = undefined;
 
+  if (!env.autoSetup) {
+    // Cuando el auto-setup está desactivado, no se ejecuta DDL:
+    // se comprueba que el esquema completo ya fue instalado manualmente.
+    try {
+      await db.execute(sql`
+        select 1
+        from users, products, suppliers, sales, purchases, returns,
+             purchase_items, sale_items, return_items, cash_movements, kardex_movements
+        limit 0
+      `);
+    } catch (error) {
+      throw new Error(
+        `KARDEX_AUTO_SETUP=false: el esquema PostgreSQL debe existir antes de iniciar la API. ${messageOf(error)}`,
+      );
+    }
+
+    schemaReady = true;
+    await ensureInitialAdmin();
+    return;
+  }
+
   for (const statement of DDL_STATEMENTS) {
     try {
       await db.execute(sql.raw(statement));
