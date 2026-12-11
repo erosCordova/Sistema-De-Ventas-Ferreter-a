@@ -255,7 +255,7 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
           reason: `Devolución ${number} (venta ${sale.number})`,
           quantity: item.quantity,
           balance: newStock,
-          unitCost: String(round4(item.unitCost)),
+          unitCost: String(round4(newCost)),
           totalValue: String(round2(newStock * newCost)),
           referenceType: "devolucion",
           referenceId: created.id,
