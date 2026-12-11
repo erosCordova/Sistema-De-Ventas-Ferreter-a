@@ -1,5 +1,7 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { env } from "@/core/env";
+import { createUser } from "@/services/auth.service";
+import { users } from "@/db/schema";
 import { getDb } from "./client";
 import { DDL_STATEMENTS, DDL_VERSION } from "./generated/ddl";
 import { seedDemoData } from "./seed";
@@ -42,8 +44,29 @@ let seeded = false;
 let lastError: string | undefined;
 
 /**
+ * Crea una única cuenta administradora en una base vacía cuando Render entrega
+ * INITIAL_ADMIN_EMAIL e INITIAL_ADMIN_PASSWORD. No crea vendedores ni datos demo.
+ */
+async function ensureInitialAdmin(): Promise<boolean> {
+  if (!env.initialAdminEmail || !env.initialAdminPassword) return false;
+
+  const db = await getDb();
+  const [row] = await db.select({ count: sql<number>`count(*)::int` }).from(users);
+  if ((row?.count ?? 0) > 0) return false;
+
+  await createUser({
+    name: env.initialAdminName || "Administrador",
+    email: env.initialAdminEmail,
+    password: env.initialAdminPassword,
+    role: "admin",
+    active: true,
+  });
+  return true;
+}
+
+/**
  * Garantiza el esquema al primer request (Render y Vercel no ejecutan
- * migraciones) y carga datos demo si la base está vacía.
+ * migraciones) y aplica únicamente la inicialización permitida para el entorno.
  */
 export function ensureDatabase(): Promise<void> {
   if (!readyPromise) {
@@ -58,6 +81,15 @@ export function ensureDatabase(): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  if (env.isProduction) {
+    if (env.usePglite || !env.databaseUrl) {
+      throw new Error("DATABASE_URL debe apuntar a PostgreSQL en producción; PGlite está reservado para desarrollo.");
+    }
+    if (env.jwtSecret.length < 32) {
+      throw new Error("JWT_SECRET debe tener al menos 32 caracteres en producción.");
+    }
+  }
+
   const db = await getDb();
   lastError = undefined;
 
@@ -70,6 +102,14 @@ async function bootstrap(): Promise<void> {
     }
   }
   schemaReady = true;
+
+  try {
+    await ensureInitialAdmin();
+  } catch (error) {
+    // Dos instancias podrían arrancar simultáneamente; la restricción única
+    // de correo evita duplicados y el siguiente request podrá reintentar.
+    if (!isAlreadyExists(error)) throw error;
+  }
 
   if (env.seedDemo) {
     try {
@@ -86,7 +126,7 @@ async function bootstrap(): Promise<void> {
  * Estado del backend. Por defecto NO espera a que termine la inicialización:
  * dispara el bootstrap en segundo plano y responde rápido, de modo que el
  * healthcheck de Render no expire mientras se crean las tablas y la semilla.
- * Usa `{ wait: true }` (o `/api/health?full=1`) para esperar el resultado.
+ * Usa { wait: true } (o /api/health?full=1) para esperar el resultado.
  */
 export async function databaseStatus(options: { wait?: boolean } = {}): Promise<DatabaseStatus> {
   const base = {
