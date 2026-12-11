@@ -6,59 +6,58 @@ import { useQuery } from "@tanstack/react-query";
 import { KeyRound, Lock, Mail, ShieldCheck, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
-import { Button, Field, Input, cn } from "@/components/ui";
-import { API_BASE, ApiError, api } from "@/lib/api";
+import { Button, Field, Input } from "@/components/ui";
+import { ApiError, api } from "@/lib/api";
 
 type HealthResponse = {
   status: string;
   database: { ready: boolean; reachable: boolean; pending: boolean; driver: string; error?: string };
 };
 
-/** Texto legible de la URL del backend que está usando el frontend. */
-function apiLabel(): string {
-  return API_BASE || "este mismo dominio (/api)";
-}
-
 function describeBackendProblem(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 404) {
-      return `El dominio ${apiLabel()} no tiene una API publicada (404). Falta desplegar el backend en Render o la URL configurada es distinta.`;
+      return "El servicio de acceso no está disponible en este momento. El sistema volverá a comprobar la conexión.";
     }
     if (error.status === 0) {
-      return `No se pudo conectar con ${apiLabel()}. Revisa que el servicio esté en línea.`;
+      return "No se pudo conectar con el servidor. Estamos intentando restablecer la conexión automáticamente.";
     }
     if (error.status === 503) {
-      return `La API respondió 503: la base de datos aún no está lista. Abre ${apiLabel()}/api/health para ver el detalle.`;
+      return "La base de datos todavía se está preparando. El sistema seguirá comprobando la conexión.";
     }
-    return `La API respondió ${error.status}: ${error.message}`;
+    return `No se pudo comprobar el servicio (error ${error.status}).`;
   }
-  return `No se pudo verificar la API en ${apiLabel()}.`;
+  return "No se pudo comprobar la conexión. El sistema volverá a intentarlo automáticamente.";
 }
-
-const DEMO_ACCOUNTS = [
-  { role: "Administrador", email: "admin@kardex.pe", password: "admin123" },
-  { role: "Vendedor", email: "ventas@kardex.pe", password: "ventas123" },
-  { role: "Almacenero", email: "almacen@kardex.pe", password: "almacen123" },
-];
 
 export default function LoginPage() {
   const { login, user, loading } = useAuth();
   const router = useRouter();
   const toast = useToast();
   const [email, setEmail] = useState("admin@kardex.pe");
-  const [password, setPassword] = useState("admin123");
+  const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const health = useQuery({
     queryKey: ["health"],
     queryFn: () => api.get<HealthResponse>("/api/health"),
-    retry: false,
-    refetchOnWindowFocus: false,
+    retry: (failureCount, caught) =>
+      caught instanceof ApiError && [0, 503].includes(caught.status) && failureCount < 3,
+    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 4000),
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: (query) =>
+      query.state.fetchStatus === "idle" &&
+      (query.state.status === "error" || query.state.data?.database?.ready !== true)
+        ? 5000
+        : false,
+    refetchIntervalInBackground: false,
   });
+
   const backendReachable = !health.isError && health.data?.database?.reachable === true;
   const backendReady = backendReachable && health.data?.database?.ready === true;
-  const backendPending = backendReachable && health.data?.database?.pending === true;
+  const backendPending = backendReachable && !backendReady;
   const backendProblem = health.isError ? describeBackendProblem(health.error) : null;
 
   useEffect(() => {
@@ -67,6 +66,13 @@ export default function LoginPage() {
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
+
+    if (!backendReady) {
+      setError("El sistema todavía está estableciendo la conexión. Espera a que esté disponible e inténtalo otra vez.");
+      void health.refetch();
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     try {
@@ -81,6 +87,9 @@ export default function LoginPage() {
             ? caught.message
             : "No se pudo iniciar sesión";
       setError(message);
+      if (caught instanceof ApiError && [0, 503].includes(caught.status)) {
+        void health.refetch();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -142,38 +151,35 @@ export default function LoginPage() {
               Ingresa con tu cuenta para acceder al sistema.
             </p>
 
-            {!health.isLoading && backendPending ? (
+            {health.isLoading ? (
+              <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                Comprobando la conexión con el sistema…
+              </div>
+            ) : null}
+
+            {backendPending ? (
               <div className="mt-4 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-[11px] leading-relaxed text-sky-900">
-                <p className="font-semibold">Preparando la base de datos…</p>
+                <p className="font-semibold">Preparando el sistema…</p>
                 <p className="mt-0.5">
-                  Se están creando las tablas y los datos de demostración. Espera unos segundos y
-                  vuelve a intentar.
+                  Estamos verificando la base de datos. El acceso se habilitará automáticamente cuando termine.
                 </p>
               </div>
             ) : null}
 
             {!health.isLoading && !backendReachable ? (
               <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
-                <p className="font-semibold">El backend no está disponible</p>
+                <p className="font-semibold">Restableciendo la conexión</p>
                 <p className="mt-0.5">{backendProblem}</p>
-                {health.data?.database?.error ? (
-                  <p className="mt-1 break-words font-mono text-[10px] text-amber-800/80">
-                    {health.data.database.error}
-                  </p>
-                ) : null}
-                <p className="mt-1 text-[10px] text-amber-700">
-                  En el plan gratuito de Render el servicio se suspende sin tráfico: el primer
-                  acceso puede tardar hasta un minuto.
-                </p>
                 <div className="mt-1.5 flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => health.refetch()}
-                    className="rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-amber-700"
+                    disabled={health.isFetching}
+                    className="rounded-md bg-amber-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-amber-700 disabled:cursor-wait disabled:opacity-60"
                   >
-                    Reintentar
+                    {health.isFetching ? "Comprobando…" : "Reintentar ahora"}
                   </button>
-                  <span className="break-all font-mono text-[10px] text-amber-700">{apiLabel()}</span>
+                  <span className="text-[10px] text-amber-700">Se volverá a intentar automáticamente.</span>
                 </div>
               </div>
             ) : null}
@@ -204,7 +210,7 @@ export default function LoginPage() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     className="pl-9"
-                    placeholder="••••••••"
+                    placeholder="Ingresa tu contraseña"
                   />
                 </div>
               </Field>
@@ -215,44 +221,17 @@ export default function LoginPage() {
                 </div>
               ) : null}
 
-              <Button type="submit" className="w-full" loading={submitting} size="lg">
-                Entrar al sistema
+              <Button
+                type="submit"
+                className="w-full"
+                loading={submitting}
+                disabled={submitting || !backendReady}
+                size="lg"
+              >
+                {!backendReady ? "Esperando conexión…" : "Entrar al sistema"}
               </Button>
             </form>
-
-            <div className="mt-6 border-t border-slate-100 pt-4">
-              <p className="text-[11px] font-medium uppercase tracking-wide text-slate-400">
-                Accesos de demostración
-              </p>
-              <div className="mt-2 space-y-1.5">
-                {DEMO_ACCOUNTS.map((account) => (
-                  <button
-                    key={account.email}
-                    type="button"
-                    onClick={() => {
-                      setEmail(account.email);
-                      setPassword(account.password);
-                      setError(null);
-                    }}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition",
-                      email === account.email
-                        ? "border-indigo-200 bg-indigo-50 text-indigo-700"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50",
-                    )}
-                  >
-                    <span className="font-medium">{account.role}</span>
-                    <span className="font-mono text-[11px]">{account.email}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
-
-          <p className="mt-4 text-center text-[11px] text-slate-400">
-            Las credenciales demo se crean automáticamente con los datos de ejemplo.
-          </p>
-          <p className="mt-1 text-center font-mono text-[10px] text-slate-400">API: {apiLabel()}</p>
         </div>
       </div>
     </div>
