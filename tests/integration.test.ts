@@ -195,31 +195,6 @@ describe("devoluciones y caja", () => {
     expect(summary.net).toBe(-590);
   });
 
-  it("valora una devolución al proveedor al costo promedio vigente", async () => {
-    const result = await createReturn(
-      {
-        type: "compra",
-        referenceId: purchaseId,
-        reason: "Devolución parcial al proveedor",
-        method: "transferencia",
-        items: [{ productId, quantity: 1 }],
-      },
-      admin,
-    );
-
-    expect(result.total).toBe(59);
-    const [product] = (await listProducts({})).data.filter((item) => item.id === productId);
-    expect(product.stock).toBe(19);
-    expect(product.cost).toBe(25);
-
-    const kardex = await getKardex(productId);
-    const lastMovement = kardex.movements[kardex.movements.length - 1];
-    expect(lastMovement.kind).toBe("salida");
-    expect(lastMovement.unitCost).toBe(25);
-    expect(lastMovement.totalValue).toBe(475);
-    expect(lastMovement.balance).toBe(19);
-  });
-
   it("impide devolver más unidades de las vendidas", async () => {
     await expect(
       createReturn(
@@ -251,5 +226,32 @@ describe("panel", () => {
     expect(dashboard.inventory.value).toBe(500); // 20 unidades * costo 25
     expect(dashboard.inventory.products).toBe(1);
     expect(dashboard.inventory.lowStockCount).toBe(0);
+  });
+});
+
+describe("devoluciones de compra", () => {
+  it("valora una devolución al proveedor al costo promedio vigente", async () => {
+    const result = await createReturn(
+      {
+        type: "compra",
+        referenceId: purchaseId,
+        reason: "Devolución parcial al proveedor",
+        method: "transferencia",
+        items: [{ productId, quantity: 1 }],
+      },
+      admin,
+    );
+
+    expect(result.total).toBe(59);
+    const [product] = (await listProducts({})).data.filter((item) => item.id === productId);
+    expect(product.stock).toBe(19);
+    expect(product.cost).toBe(25);
+
+    const kardex = await getKardex(productId);
+    const lastMovement = kardex.movements[kardex.movements.length - 1];
+    expect(lastMovement.kind).toBe("salida");
+    expect(lastMovement.unitCost).toBe(25);
+    expect(lastMovement.totalValue).toBe(475);
+    expect(lastMovement.balance).toBe(19);
   });
 });
