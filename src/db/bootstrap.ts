@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { env } from "@/core/env";
 import { createUser } from "@/services/auth.service";
 import { users } from "@/db/schema";
