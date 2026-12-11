@@ -34,7 +34,7 @@ async function createDatabase(): Promise<Database> {
     max: Number(process.env.PG_POOL_MAX ?? 5),
     ssl: /localhost|127\.0\.0\.1/.test(env.databaseUrl)
       ? undefined
-      : { rejectUnauthorized: false },
+      : { rejectUnauthorized: true },
   });
   return drizzle(pool, { schema });
 }
