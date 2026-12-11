@@ -14,9 +14,10 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-Sin configurar nada más: al primer request el sistema crea el esquema y carga los datos de
-demostración. Si no hay `DATABASE_URL`, usa **PGlite** (PostgreSQL en WASM) en `.data/`, así que
-no hace falta instalar un servidor de base de datos para desarrollar.
+En desarrollo local, el primer request crea el esquema y carga datos de demostración. Si no hay
+`DATABASE_URL`, usa **PGlite** (PostgreSQL en WASM) en `.data/`, así que no hace falta instalar
+un servidor de base de datos para desarrollar. En producción la semilla de demostración está
+desactivada y nunca se crean las cuentas públicas de ejemplo.
 
 Con PostgreSQL propio:
 
@@ -24,6 +25,8 @@ Con PostgreSQL propio:
 export DATABASE_URL="postgresql://usuario:clave@host:5432/kardex"
 npm run dev          # crea tablas e inserta datos demo (idempotente)
 ```
+
+**Cuentas de demostración para desarrollo local únicamente** (no se crean en producción):
 
 | Rol | Correo | Contraseña |
 | --- | --- | --- |
@@ -83,6 +86,13 @@ todo desde este mismo repositorio. El frontend consume la API mediante `NEXT_PUB
    (sirve tanto la *pooled* como la directa; el código ya fuerza TLS para hosts remotos).
 3. Esa cadena es el valor de `DATABASE_URL` en el paso siguiente. El esquema y los datos demo se
    crean solos en el primer arranque.
+
+### Inicialización segura del administrador en producción
+
+En Render, configura `INITIAL_ADMIN_EMAIL` y `INITIAL_ADMIN_PASSWORD` como variables privadas
+antes del primer arranque. Si la base está vacía, el backend crea únicamente esa cuenta con rol
+administrador. Después de confirmar el primer acceso, elimina `INITIAL_ADMIN_PASSWORD` de Render.
+La semilla de demostración está deshabilitada en producción.
 
 ### 1. Backend en Render (solo el servicio Node)
 
