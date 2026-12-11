@@ -74,53 +74,44 @@ npm run db:generate # nueva migración Drizzle + DDL embebido
 
 ## Despliegue
 
-Arquitectura desplegada: **backend en Render**, **PostgreSQL en Neon** y **frontend en Vercel**,
-todo desde este mismo repositorio. El frontend consume la API mediante `NEXT_PUBLIC_API_URL`.
+Arquitectura de producción ya conectada: **frontend Vercel**, **API Render** y **PostgreSQL Neon**.
+El frontend consume Render mediante `NEXT_PUBLIC_API_URL`.
 
-### 0. Base de datos en Neon
+### Recursos de producción activos
 
-1. [neon.tech](https://neon.tech) → crea un proyecto (región **AWS us-west-2 / Oregon**, la misma de
-   Render, para minimizar latencia) y una base llamada `kardex`.
-2. En **Connect** copia la cadena:
-   `postgresql://usuario:clave@ep-xxxx-pooler.us-west-2.aws.neon.tech/kardex?sslmode=require`
-   (sirve tanto la *pooled* como la directa; el código ya fuerza TLS para hosts remotos).
-3. Esa cadena es el valor de `DATABASE_URL` en el paso siguiente. El esquema y los datos demo se
-   crean solos en el primer arranque.
+| Componente | Recurso |
+| --- | --- |
+| Frontend | [https://kardex-sistema-ventas.vercel.app](https://kardex-sistema-ventas.vercel.app) |
+| API | [https://kardex-api-pvg3.onrender.com](https://kardex-api-pvg3.onrender.com) |
+| Healthcheck | [https://kardex-api-pvg3.onrender.com/api/health](https://kardex-api-pvg3.onrender.com/api/health) |
+| Base de datos | Neon · proyecto **Kardex** · rama **production** · base **neondb** |
+| Región Neon | AWS us-east-2 (Ohio) |
+| Rama Git desplegada | `main` |
 
-### Inicialización segura del administrador en producción
+### Neon y Render
 
-En Render, configura `INITIAL_ADMIN_EMAIL` y `INITIAL_ADMIN_PASSWORD` como variables privadas
-antes del primer arranque. Si la base está vacía, el backend crea únicamente esa cuenta con rol
-administrador. Después de confirmar el primer acceso, elimina `INITIAL_ADMIN_PASSWORD` de Render.
-La semilla de demostración está deshabilitada en producción.
+El servicio `kardex-api` ya tiene configurada la conexión privada `DATABASE_URL` hacia Neon,
+con validación TLS `sslmode=verify-full`. Render mantiene `KARDEX_AUTO_SETUP=true` para
+crear el esquema de forma idempotente y `KARDEX_SEED_DEMO=false` para impedir usuarios,
+productos, ventas o movimientos ficticios en producción.
 
-### 1. Backend en Render (solo el servicio Node)
+La primera inicialización creó únicamente el administrador `admin@kardex.pe`. La contraseña
+temporal se entregó al propietario fuera del repositorio y las variables de bootstrap se limpiaron
+después de crear la cuenta. No guardes contraseñas reales en este archivo.
 
-El archivo [`render.yaml`](render.yaml) define el Blueprint de **un único servicio web** (`kardex-api`);
-no crea ninguna base de datos propia:
+### Vercel
 
-1. Entra a [dashboard.render.com](https://dashboard.render.com) → **New +** → **Blueprint**.
-2. Conecta `erosCordova/Sistema-De-Ventas-Ferreter-a`, rama `main`.
-3. Pon un nombre al Blueprint (ej. `kardex`) y, como `DATABASE_URL` está marcada `sync: false`,
-   Render te pedirá **pegar la cadena de Neon** antes de desplegar. `JWT_SECRET` se genera solo.
-4. Al terminar tendrás una URL tipo `https://kardex-api.onrender.com` y el healthcheck
-   `/api/health` debe responder `{"status":"ok"}`.
-5. Si cambias de base de datos después: **Environment** → `DATABASE_URL` → guardar (redespliega).
+El proyecto `kardex-sistema-ventas` está vinculado al mismo repositorio y despliega desde `main`.
+La variable `NEXT_PUBLIC_API_URL` debe apuntar a `https://kardex-api-pvg3.onrender.com`.
+Como se incrusta en el bundle del navegador, cualquier cambio de backend requiere una nueva
+publicación del frontend.
 
-El primer request aplica el esquema y siembra los datos demo (`KARDEX_AUTO_SETUP=true`).
-
-### 2. Frontend en Vercel
-
-1. [vercel.com/new](https://vercel.com/new) → importa el repositorio (framework **Next.js**).
-2. Variables de entorno:
-   - `NEXT_PUBLIC_API_URL` = URL del backend en Render.
-   - `DATABASE_URL` = cadena de conexión de `kardex-db` (opcional: permite usar la API del propio
-     dominio de Vercel como respaldo).
-   - `JWT_SECRET` = el mismo valor configurado en Render.
-3. Deploy. El frontend queda disponible en `https://<proyecto>.vercel.app`.
-
-> **Importante:** `NEXT_PUBLIC_API_URL` se incrusta en el bundle del navegador. Si cambias la URL
-> del backend, vuelve a desplegar el frontend.
+Para replicar el entorno en otra cuenta, configura `DATABASE_URL`, `JWT_SECRET`,
+`KARDEX_AUTO_SETUP`, `KARDEX_SEED_DEMO`, `INITIAL_ADMIN_EMAIL`,
+`INITIAL_ADMIN_PASSWORD` y `CORS_ORIGIN` en Render. En producción usa una cadena de Neon
+con `sslmode=verify-full`, un secreto JWT aleatorio de al menos 32 caracteres y una cuenta
+administradora inicial única. Después de confirmar su creación, elimina la contraseña inicial
+de las variables de Render.
 
 ## Estructura
 
