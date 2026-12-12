@@ -7,7 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Boxes,
+  ChartColumn,
   ClipboardList,
+  Contact,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -34,6 +36,8 @@ const NAV = [
   { href: "/panel", label: "Resumen", icon: LayoutDashboard, roles: ALL },
   { href: "/pedidos", label: "Pedidos", icon: PackageCheck, roles: ALL },
   { href: "/ventas", label: "Caja", icon: ShoppingCart, roles: ALL },
+  { href: "/clientes", label: "Clientes", icon: Contact, roles: ["admin", "vendedor"] },
+  { href: "/reportes", label: "Reportes", icon: ChartColumn, roles: ["admin"] },
   { href: "/productos", label: "Productos", icon: Boxes, roles: ALL },
   { href: "/compras", label: "Inventario y compras", icon: ClipboardList, roles: ALL },
   { href: "/proveedores", label: "Proveedores", icon: Truck, roles: ALL },

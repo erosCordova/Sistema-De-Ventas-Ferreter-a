@@ -60,3 +60,19 @@ export function weightedAverageCost(
 export function stockValue(stock: number, costo: number): number {
   return round2(stock * costo);
 }
+
+/**
+ * Importes por línea con IGV para mostrar al cliente. El neto de cada línea está
+ * redondeado, así que la diferencia de céntimos se ajusta en la línea mayor para
+ * que las líneas sumen exactamente lo cobrado.
+ */
+export function grossLines(netLines: number[], total: number, rate = IGV_RATE): number[] {
+  const gross = netLines.map((net) => round2(net * (1 + rate)));
+  if (gross.length === 0) return gross;
+  const difference = round2(total - gross.reduce((acc, value) => acc + value, 0));
+  if (difference !== 0) {
+    const largest = gross.indexOf(Math.max(...gross));
+    gross[largest] = round2(gross[largest] + difference);
+  }
+  return gross;
+}

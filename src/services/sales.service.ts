@@ -13,6 +13,7 @@ import type { SessionUser } from "@/core/auth";
 import { badRequest, conflict, notFound } from "@/core/errors";
 import { netAt, resolveUnitPrice } from "@/core/list-price";
 import { computeTotals, round2, round4, toNumber } from "@/core/money";
+import { receiptToken } from "@/core/receipt-link";
 import { rangeBounds } from "@/core/dates";
 import type { SaleInput } from "@/schemas/commerce";
 
@@ -42,6 +43,8 @@ export type SaleDto = {
   createdAt: string;
   items: SaleItemDto[];
   totalUnits: number;
+  /** Identificador firmado del comprobante que se comparte con el cliente. */
+  receiptToken: string;
 };
 
 export type SaleFilters = {
@@ -69,6 +72,7 @@ function toSaleDto(row: SaleRow & { userName?: string | null }, items: SaleItemD
     createdAt: row.createdAt.toISOString(),
     items,
     totalUnits: items.reduce((acc, item) => acc + item.quantity, 0),
+    receiptToken: receiptToken(row.id),
   };
 }
 

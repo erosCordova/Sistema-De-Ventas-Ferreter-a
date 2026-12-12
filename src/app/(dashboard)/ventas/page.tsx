@@ -503,7 +503,12 @@ export default function VentasPage() {
         title={`Comprobante ${detail?.number ?? ""}`}
         description={detail ? `${dateTime(detail.createdAt)} · ${detail.userName}` : undefined}
       >
-        {detail ? <SaleTicket sale={detail} /> : null}
+        {detail ? (
+          <div className="space-y-4">
+            <SaleTicket sale={detail} />
+            <SendReceipt key={detail.id} sale={detail} />
+          </div>
+        ) : null}
       </Modal>
     </div>
   );
@@ -511,28 +516,45 @@ export default function VentasPage() {
 
 /** Envía el detalle por WhatsApp o correo desde el equipo del vendedor. */
 function SendReceipt({ sale }: { sale: Sale }) {
+  const toast = useToast();
   const [contact, setContact] = useState("");
   const isEmail = contact.includes("@");
+  const link = `${window.location.origin}/tienda/comprobante/${sale.receiptToken}`;
   const text = [
     `Nota de venta ${sale.number ?? ""}`,
-    ...sale.items.map((item) => `${item.quantity} x ${item.name}`),
     `Total (incluye IGV): ${money(sale.total)}`,
+    `Vela o guárdala en PDF aquí: ${link}`,
     "Gracias por tu compra.",
   ].join("\n");
 
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Enlace copiado", "Pégalo en el chat del cliente.");
+    } catch {
+      toast.error("No se pudo copiar", "Abre el comprobante y copia la dirección.");
+    }
+  }
+
   return (
-    <div className="no-print flex flex-wrap items-end gap-2 text-xs">
-      <Field label="Enviar al cliente" hint="celular o correo" className="flex-1">
-        <Input value={contact} onChange={(event) => setContact(event.target.value)} placeholder="9XX XXX XXX o correo" />
-      </Field>
-      <a
-        className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-4 font-medium text-slate-700 hover:bg-slate-50"
-        href={isEmail ? mailtoLink(contact.trim(), `Nota de venta ${sale.number ?? ""}`, text) : whatsappLink(contact, text)}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {isEmail ? "Enviar por correo" : "Enviar por WhatsApp"}
-      </a>
+    <div className="no-print space-y-2 text-xs">
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="Enviar al cliente" hint="celular o correo" className="flex-1">
+          <Input value={contact} onChange={(event) => setContact(event.target.value)} placeholder="9XX XXX XXX o correo" />
+        </Field>
+        <a
+          className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-4 font-medium text-slate-700 hover:bg-slate-50"
+          href={isEmail ? mailtoLink(contact.trim(), `Nota de venta ${sale.number ?? ""}`, text) : whatsappLink(contact, text)}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {isEmail ? "Enviar por correo" : "Enviar por WhatsApp"}
+        </a>
+      </div>
+      <div className="flex flex-wrap gap-4 font-medium">
+        <a className="text-acero-700 hover:underline" href={link} target="_blank" rel="noreferrer">Abrir comprobante</a>
+        <button type="button" className="text-acero-700 hover:underline" onClick={copyLink}>Copiar enlace</button>
+      </div>
     </div>
   );
 }

@@ -201,6 +201,8 @@
 .t-receipt-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--borde-suave); font-size: 15px; }
 .t-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 0 12px; text-align: center; }
 .t-actions .t-link { align-self: center; }
+.t-legal { padding-top: 8px; border-top: 1px solid var(--borde-suave); font-size: 14px; font-weight: 600; }
+.t-receipt .t-totals dd { text-align: right; }
 
 @media (min-width: 640px) {
   .t-grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }

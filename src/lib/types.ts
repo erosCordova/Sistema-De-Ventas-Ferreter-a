@@ -79,6 +79,7 @@ export type Sale = {
   createdAt: string;
   items: SaleItem[];
   totalUnits: number;
+  receiptToken: string;
 };
 
 export type PurchaseItem = {
@@ -208,4 +209,74 @@ export type Dashboard = {
     createdAt: string;
   }[];
   inventory: { products: number; units: number; value: number; lowStockCount: number };
+};
+
+export type CustomerEntry = {
+  kind: "venta" | "pedido";
+  label: string;
+  date: string;
+  total: number;
+  channel: "caja" | "linea";
+  status: string;
+  /** Página pública del comprobante o del pedido. */
+  path: string;
+};
+
+export type Customer = {
+  id: number;
+  name: string;
+  doc: string | null;
+  phone: string | null;
+  email: string | null;
+  purchases: number;
+  total: number;
+  openOrders: number;
+  lastAt: string;
+  history: CustomerEntry[];
+};
+
+export type CustomerList = {
+  customers: Customer[];
+  anonymousSales: number;
+  anonymousTotal: number;
+};
+
+export type ReportSale = {
+  number: string;
+  createdAt: string;
+  customerName: string;
+  customerDoc: string | null;
+  method: string;
+  channel: "caja" | "linea";
+  status: "completada" | "anulada";
+  subtotal: number;
+  igv: number;
+  total: number;
+  refunded: number;
+};
+
+export type Report = {
+  from: string;
+  to: string;
+  grouping: "dia" | "mes";
+  summary: {
+    salesCount: number;
+    voidedCount: number;
+    gross: number;
+    refunded: number;
+    net: number;
+    igv: number;
+    ticket: number;
+    profit: number;
+    unitsWithoutCost: number;
+    onlineCount: number;
+    onlineTotal: number;
+    counterCount: number;
+    counterTotal: number;
+    deliveryFees: number;
+  };
+  series: { key: string; total: number; count: number }[];
+  byMethod: { method: string; count: number; total: number }[];
+  topProducts: { productId: number; name: string; sku: string; units: number; total: number; profit: number }[];
+  sales: ReportSale[];
 };
