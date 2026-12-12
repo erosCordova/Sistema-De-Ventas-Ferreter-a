@@ -244,8 +244,43 @@ await step("pantallas nuevas en celular", async () => {
 await step("buscador de productos en la orden de compra", async () => {
   const supplier = await api("/api/suppliers", { method: "POST", token, body: { name: "Proveedor de prueba", ruc: "20123456789" } });
   assert(supplier.status < 300, `proveedor: ${supplier.status} ${JSON.stringify(supplier.data)}`);
+  const second = await api("/api/suppliers", { method: "POST", token, body: { name: "Pernos del Sur", ruc: "20999999999" } });
+  assert(second.status < 300, `proveedor 2: ${second.status}`);
+
   await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
   const search = desk.getByRole("combobox", { name: "Agregar producto" });
+  assert(await search.isDisabled(), "sin proveedor no se puede buscar");
+  await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
+  await desk.getByText("todavía no tiene productos").waitFor();
+
+  await desk.goto(`${BASE}/proveedores`, { timeout: 120_000 });
+  await desk.getByRole("row", { name: /Proveedor de prueba/ }).getByRole("button", { name: /^Productos/ }).click();
+  const dialog = desk.getByRole("dialog");
+  await dialog.getByRole("button", { name: /^Marcar los \d+ que se ven/ }).click();
+  await dialog.getByText("242 marcados").waitFor();
+  await shot(desk, "18a-asignar");
+  await dialog.getByRole("button", { name: "Guardar" }).click();
+  await desk.getByRole("button", { name: "Productos (242)" }).waitFor();
+
+  // Un producto pasa al segundo proveedor desde su propia ficha.
+  await desk.goto(`${BASE}/productos`, { timeout: 120_000 });
+  await desk.getByPlaceholder("SKU o nombre").fill("ARP-012");
+  await desk.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
+  await desk.getByRole("button", { name: "Editar" }).click();
+  await desk.getByRole("dialog").getByLabel("Proveedor").selectOption({ label: "Pernos del Sur" });
+  await shot(desk, "18b-ficha");
+  await desk.getByRole("button", { name: "Guardar cambios" }).click();
+  await desk.getByText("Proveedor: Pernos del Sur").waitFor();
+
+  await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
+  await desk.getByLabel("Proveedor").selectOption({ label: "Pernos del Sur" });
+  await search.click();
+  await desk.getByRole("listbox").getByRole("option").first().waitFor();
+  assert((await desk.getByRole("listbox").getByRole("option").count()) === 1, "solo debe salir el producto de ese proveedor");
+  await shot(desk, "18c-solo-suyos");
+  await search.press("Enter");
+  await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
+  await desk.getByText("Se quitaron de la orden 1 producto").waitFor();
   await search.click();
   await search.fill("arandela 1/4");
   await desk.getByRole("listbox").getByRole("option").first().waitFor();
@@ -275,7 +310,6 @@ await step("buscador de productos en la orden de compra", async () => {
   await desk.getByRole("listbox").getByRole("option").first().click();
   await desk.waitForFunction(() => document.querySelectorAll("input[id^=cantidad-]").length === 3);
   await desk.getByRole("button", { name: /^Quitar / }).last().click();
-  await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
   await shot(desk, "20-orden");
   await desk.getByRole("button", { name: "Guardar orden" }).click();
   await desk.getByText(/Orden .* guardada/).waitFor();
@@ -293,6 +327,7 @@ await step("buscador de productos en el kardex y en celular", async () => {
   await desk.setViewportSize({ width: 390, height: 844 });
   await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
   const add = desk.getByRole("combobox", { name: "Agregar producto" });
+  await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
   await add.scrollIntoViewIfNeeded();
   await add.click();
   await add.fill("arandela");
