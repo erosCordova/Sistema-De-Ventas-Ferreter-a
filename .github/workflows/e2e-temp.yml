@@ -5,23 +5,6 @@ on:
 permissions:
   contents: read
 jobs:
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run typecheck
-      - if: always()
-        run: npm run lint
-      - if: always()
-        run: npm test
-      - if: always()
-        run: npm run build
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -35,7 +18,7 @@ jobs:
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Arrancar la app con base de prueba
         run: |
-          PGLITE_DIR=/tmp/pg npx next dev -p 3100 > /tmp/next.log 2>&1 &
+          PGLITE_DIR=/tmp/pg KARDEX_SEED_DEMO=false INITIAL_ADMIN_EMAIL=admin@kardex.pe INITIAL_ADMIN_PASSWORD=admin123456 npx next dev -p 3100 > /tmp/next.log 2>&1 &
           for i in $(seq 1 90); do curl -fs "http://localhost:3100/api/health?full=1" | grep -q '"status":"ok"' && break; sleep 2; done
       - run: node e2e-temp/run.mjs
       - if: always()
