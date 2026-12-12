@@ -5,7 +5,7 @@ import { ArrowDownLeft, ArrowUpRight, Plus, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCashMovements, useCashSummary, useCreateCashMovement } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
-import { dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
+import { dateTime, money, METHOD_LABELS, todayInput, date } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
 import {
   Badge,
@@ -28,6 +28,13 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+
+const SOURCE_LABELS: Record<string, string> = {
+  venta: "Venta",
+  compra: "Compra",
+  devolucion: "Devolución",
+  manual: "Manual",
+};
 
 export default function CajaPage() {
   const { can } = useAuth();
@@ -85,7 +92,7 @@ export default function CajaPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Caja"
+        title="Movimientos de caja"
         description="Ingresos y egresos por método de pago, con movimientos manuales del administrador."
         actions={
           <>
@@ -119,13 +126,13 @@ export default function CajaPage() {
         <StatCard
           label="Saldo neto"
           value={money(summary.data?.net ?? 0)}
-          hint={`${summary.data?.range.from ?? from} → ${summary.data?.range.to ?? to}`}
+          hint={from === to ? date(from) : `Del ${date(from)} al ${date(to)}`}
           icon={<Wallet className="h-4 w-4" />}
           tone="indigo"
         />
         <Card className="p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Por método</p>
-          <ul className="mt-2 space-y-1 text-[11px]">
+          <p className="text-xs font-medium text-slate-500">Por método</p>
+          <ul className="mt-2 space-y-1 text-xs">
             {(summary.data?.byMethod ?? []).map((row) => (
               <li key={row.method} className="flex justify-between gap-2">
                 <span className="text-slate-500">{METHOD_LABELS[row.method] ?? row.method}</span>
@@ -150,7 +157,7 @@ export default function CajaPage() {
                 <option value="ingreso">Ingresos</option>
                 <option value="egreso">Egresos</option>
               </Select>
-              <Select value={method} onChange={(event) => setMethod(event.target.value)} className="h-9 w-[160px]">
+              <Select value={method} onChange={(event) => setMethod(event.target.value)} className="h-9 w-[210px]">
                 <option value="">Todos los métodos</option>
                 {Object.entries(METHOD_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
@@ -181,7 +188,7 @@ export default function CajaPage() {
               <TBody>
                 {movements.data?.map((movement) => (
                   <TR key={movement.id}>
-                    <TD className="whitespace-nowrap text-[11px] text-slate-500">
+                    <TD className="whitespace-nowrap text-xs text-slate-500">
                       {dateTime(movement.createdAt)}
                     </TD>
                     <TD className="max-w-[320px] truncate text-xs text-slate-800">{movement.concept}</TD>
@@ -197,7 +204,7 @@ export default function CajaPage() {
                                 : "neutral"
                         }
                       >
-                        {movement.source}
+                        {SOURCE_LABELS[movement.source] ?? movement.source}
                       </Badge>
                     </TD>
                     <TD className="text-xs text-slate-600">{METHOD_LABELS[movement.method] ?? movement.method}</TD>

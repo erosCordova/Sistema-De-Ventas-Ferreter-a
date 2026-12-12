@@ -1,8 +1,17 @@
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
-import { getDb } from "@/db/client";
-import { cashMovements, kardexMovements, products, saleItems, sales, users } from "@/db/schema";
+import { getDb, type Transaction } from "@/db/client";
+import {
+  cashMovements,
+  kardexMovements,
+  productListings,
+  products,
+  saleItems,
+  sales,
+  users,
+} from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { badRequest, conflict, notFound } from "@/core/errors";
+import { netAt, resolveUnitPrice } from "@/core/list-price";
 import { computeTotals, round2, round4, toNumber } from "@/core/money";
 import { rangeBounds } from "@/core/dates";
 import type { SaleInput } from "@/schemas/commerce";
@@ -173,108 +182,142 @@ export async function getSale(id: number): Promise<SaleDto> {
  * valida stock con bloqueo de fila, emite boleta con IGV, descuenta inventario,
  * deja el movimiento de Kardex y el ingreso de caja.
  */
-export async function createSale(input: SaleInput, user: SessionUser): Promise<SaleDto> {
-  const db = await getDb();
+export type SaleLineInput = {
+  productId: number;
+  quantity: number;
+  /** Precio sin IGV ya pactado (pedidos en línea); si falta, el del producto. */
+  unitPrice?: number;
+};
 
-  const saleId = await db.transaction(async (tx) => {
-    const quantities = new Map<number, number>();
-    for (const item of input.items) {
-      quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+export type SaleRegistration = {
+  customerName?: string | null;
+  customerDoc?: string | null;
+  method: SaleInput["method"];
+  items: SaleLineInput[];
+};
+
+/**
+ * Registra una venta dentro de una transacción abierta: descuenta stock,
+ * escribe el Kardex y el ingreso en caja. La comparten la venta manual y los
+ * pedidos en línea.
+ */
+export async function registerSale(
+  tx: Transaction,
+  input: SaleRegistration,
+  user: SessionUser,
+): Promise<{ id: number; number: string; total: number }> {
+  const quantities = new Map<number, number>();
+  const agreedPrices = new Map<number, number>();
+  for (const item of input.items) {
+    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+    if (item.unitPrice !== undefined) agreedPrices.set(item.productId, item.unitPrice);
+  }
+
+  const rows = await tx
+    .select()
+    .from(products)
+    .where(inArray(products.id, [...quantities.keys()]))
+    .for("update");
+
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const listings = await tx
+    .select()
+    .from(productListings)
+    .where(inArray(productListings.productId, [...quantities.keys()]));
+  const listingById = new Map(listings.map((row) => [row.productId, row]));
+  const prepared: { product: typeof products.$inferSelect; quantity: number; unitPrice: number; unitCost: number; lineSubtotal: number }[] = [];
+
+  for (const [productId, quantity] of quantities) {
+    const product = byId.get(productId);
+    if (!product) throw notFound(`El producto ${productId} no existe`);
+    if (!product.active) throw badRequest(`${product.name} está inactivo y no se puede vender`);
+    if (quantity > product.stock) {
+      throw conflict(
+        `Stock insuficiente de ${product.name}: disponible ${product.stock}, solicitado ${quantity}`,
+        { productId, available: product.stock, requested: quantity },
+      );
     }
+    // Sin precio pactado rige el de lista, con el precio por caja si la cantidad alcanza.
+    const unitPrice =
+      agreedPrices.get(productId) ??
+      netAt(resolveUnitPrice(toNumber(product.price), listingById.get(productId)), quantity);
+    prepared.push({
+      product,
+      quantity,
+      unitPrice,
+      unitCost: toNumber(product.cost),
+      lineSubtotal: round2(quantity * unitPrice),
+    });
+  }
 
-    const rows = await tx
-      .select()
-      .from(products)
-      .where(inArray(products.id, [...quantities.keys()]))
-      .for("update");
+  // Se suma sin redondear para no perder céntimos de los precios con IGV incluido.
+  const totals = computeTotals(prepared.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0));
 
-    const byId = new Map(rows.map((row) => [row.id, row]));
-    const prepared: { product: typeof products.$inferSelect; quantity: number; unitPrice: number; unitCost: number; lineSubtotal: number }[] = [];
-
-    for (const [productId, quantity] of quantities) {
-      const product = byId.get(productId);
-      if (!product) throw notFound(`El producto ${productId} no existe`);
-      if (!product.active) throw badRequest(`${product.name} está inactivo y no se puede vender`);
-      if (quantity > product.stock) {
-        throw conflict(
-          `Stock insuficiente de ${product.name}: disponible ${product.stock}, solicitado ${quantity}`,
-          { productId, available: product.stock, requested: quantity },
-        );
-      }
-      const unitPrice = toNumber(product.price);
-      prepared.push({
-        product,
-        quantity,
-        unitPrice,
-        unitCost: toNumber(product.cost),
-        lineSubtotal: round2(quantity * unitPrice),
-      });
-    }
-
-    const totals = computeTotals(prepared.reduce((acc, item) => acc + item.lineSubtotal, 0));
-
-    const [sale] = await tx
-      .insert(sales)
-      .values({
-        number: null,
-        customerName: input.customerName?.trim() || "Cliente varios",
-        customerDoc: input.customerDoc?.trim() || null,
-        userId: user.id,
-        subtotal: String(totals.subtotal),
-        igv: String(totals.igv),
-        total: String(totals.total),
-        method: input.method,
-        status: "completada",
-      })
-      .returning();
-
-    const number = `B001-${String(sale.id).padStart(6, "0")}`;
-    await tx.update(sales).set({ number }).where(eq(sales.id, sale.id));
-
-    for (const item of prepared) {
-      await tx.insert(saleItems).values({
-        saleId: sale.id,
-        productId: item.product.id,
-        quantity: item.quantity,
-        unitPrice: String(round2(item.unitPrice)),
-        lineSubtotal: String(item.lineSubtotal),
-        unitCost: String(round4(item.unitCost)),
-      });
-
-      const newStock = item.product.stock - item.quantity;
-      await tx
-        .update(products)
-        .set({ stock: newStock, updatedAt: new Date() })
-        .where(eq(products.id, item.product.id));
-
-      await tx.insert(kardexMovements).values({
-        productId: item.product.id,
-        kind: "salida",
-        reason: `Venta ${number}`,
-        quantity: item.quantity,
-        balance: newStock,
-        unitCost: String(round4(item.unitCost)),
-        totalValue: String(round2(newStock * item.unitCost)),
-        referenceType: "venta",
-        referenceId: sale.id,
-        userId: user.id,
-      });
-    }
-
-    await tx.insert(cashMovements).values({
-      kind: "ingreso",
+  const [sale] = await tx
+    .insert(sales)
+    .values({
+      number: null,
+      customerName: input.customerName?.trim() || "Cliente varios",
+      customerDoc: input.customerDoc?.trim() || null,
+      userId: user.id,
+      subtotal: String(totals.subtotal),
+      igv: String(totals.igv),
+      total: String(totals.total),
       method: input.method,
-      amount: String(totals.total),
-      concept: `Cobro venta ${number}`,
-      source: "venta",
+      status: "completada",
+    })
+    .returning();
+
+  const number = `B001-${String(sale.id).padStart(6, "0")}`;
+  await tx.update(sales).set({ number }).where(eq(sales.id, sale.id));
+
+  for (const item of prepared) {
+    await tx.insert(saleItems).values({
+      saleId: sale.id,
+      productId: item.product.id,
+      quantity: item.quantity,
+      unitPrice: String(round2(item.unitPrice)),
+      lineSubtotal: String(item.lineSubtotal),
+      unitCost: String(round4(item.unitCost)),
+    });
+
+    const newStock = item.product.stock - item.quantity;
+    await tx
+      .update(products)
+      .set({ stock: newStock, updatedAt: new Date() })
+      .where(eq(products.id, item.product.id));
+
+    await tx.insert(kardexMovements).values({
+      productId: item.product.id,
+      kind: "salida",
+      reason: `Venta ${number}`,
+      quantity: item.quantity,
+      balance: newStock,
+      unitCost: String(round4(item.unitCost)),
+      totalValue: String(round2(newStock * item.unitCost)),
+      referenceType: "venta",
       referenceId: sale.id,
       userId: user.id,
     });
+  }
 
-    return sale.id;
+  await tx.insert(cashMovements).values({
+    kind: "ingreso",
+    method: input.method,
+    amount: String(totals.total),
+    concept: `Cobro venta ${number}`,
+    source: "venta",
+    referenceId: sale.id,
+    userId: user.id,
   });
 
-  return getSale(saleId);
+  return { id: sale.id, number, total: totals.total };
+}
+
+export async function createSale(input: SaleInput, user: SessionUser): Promise<SaleDto> {
+  const db = await getDb();
+  const { id } = await db.transaction((tx) => registerSale(tx, input, user));
+  return getSale(id);
 }
 
 export async function salesSummary(filters: SaleFilters = {}) {

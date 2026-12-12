@@ -14,6 +14,12 @@ export function round4(value: number): number {
   return Object.is(scaled, -0) ? 0 : scaled;
 }
 
+/** Redondeo a 6 decimales: precio sin IGV derivado de un precio de lista con IGV. */
+export function round6(value: number): number {
+  const scaled = Math.round((value + Number.EPSILON) * 1_000_000) / 1_000_000;
+  return Object.is(scaled, -0) ? 0 : scaled;
+}
+
 export function toNumber(value: unknown, fallback = 0): number {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {
@@ -25,10 +31,14 @@ export function toNumber(value: unknown, fallback = 0): number {
 
 export type Totals = { subtotal: number; igv: number; total: number };
 
-/** Totales de un documento: subtotal sin IGV, IGV 18% y total. */
+/**
+ * Totales de un documento: subtotal sin IGV, IGV 18% y total.
+ * Cuando el neto trae más de 2 decimales (viene de un precio con IGV incluido),
+ * el total respeta ese precio: S/ 57.00 sigue siendo S/ 57.00 y no 57.01.
+ */
 export function computeTotals(subtotalSinIgv: number, rate = IGV_RATE): Totals {
   const subtotal = round2(subtotalSinIgv);
-  const igv = round2(subtotal * rate);
+  const igv = round2(subtotalSinIgv * rate + (subtotalSinIgv - subtotal));
   return { subtotal, igv, total: round2(subtotal + igv) };
 }
 

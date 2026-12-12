@@ -76,7 +76,8 @@ export async function getKardex(
     id: row.id,
     kind: row.kind,
     reason: row.reason,
-    quantity: row.quantity,
+    // Ventas y devoluciones a proveedor se guardan en positivo con kind "salida".
+    quantity: row.kind === "salida" ? -Math.abs(row.quantity) : row.quantity,
     balance: row.balance,
     unitCost: toNumber(row.unitCost),
     totalValue: toNumber(row.totalValue),

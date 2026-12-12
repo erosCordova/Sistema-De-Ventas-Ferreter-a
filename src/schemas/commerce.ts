@@ -26,6 +26,24 @@ export const purchaseSchema = z.object({
   items: z.array(purchaseItemSchema).min(1, "Agrega al menos un producto"),
 });
 
+export const purchaseOrderSchema = z.object({
+  supplierId: z.coerce.number().int().positive("Selecciona un proveedor"),
+  items: z.array(purchaseItemSchema).min(1, "Agrega al menos un producto"),
+});
+
+export const purchaseOrderActionSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.literal("recibir"),
+    documentType: z.enum(["Factura", "Boleta", "Guía", "Otro"]).default("Factura"),
+    documentNumber: z.string().trim().max(30).default(""),
+    method: z.enum(["efectivo", "tarjeta", "yape", "transferencia"]).default("efectivo"),
+  }),
+  z.object({ action: z.literal("anular") }),
+]);
+
+export type PurchaseOrderInput = z.infer<typeof purchaseOrderSchema>;
+export type PurchaseOrderAction = z.infer<typeof purchaseOrderActionSchema>;
+
 export const returnSchema = z.object({
   type: z.enum(["venta", "compra"]),
   referenceId: z.coerce.number().int().positive(),

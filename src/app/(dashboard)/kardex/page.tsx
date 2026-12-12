@@ -138,7 +138,7 @@ export default function KardexPage() {
                   <TBody>
                     {detail.movements.map((movement) => (
                       <TR key={movement.id}>
-                        <TD className="whitespace-nowrap text-[11px] text-slate-500">
+                        <TD className="whitespace-nowrap text-xs text-slate-500">
                           {dateTime(movement.createdAt)}
                         </TD>
                         <TD>

@@ -155,6 +155,10 @@ describe("ventas", () => {
     const [product] = (await listProducts({})).data.filter((item) => item.id === productId);
     expect(product.stock).toBe(18);
 
+    const { movements: ledger, totals: ledgerTotals } = await getKardex(productId);
+    expect(ledger.at(-1)).toMatchObject({ kind: "salida", quantity: -2 });
+    expect(ledgerTotals.exits).toBe(2);
+
     const movements = await listCashMovements({});
     const income = movements.find((movement) => movement.source === "venta");
     expect(income?.amount).toBe(236);

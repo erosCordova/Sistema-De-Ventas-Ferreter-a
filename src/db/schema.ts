@@ -11,6 +11,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { DeliveryType, OrderPayment, OrderStatus } from "../core/store";
 
 /* ------------------------------------------------------------------ */
 /* Enumeraciones                                                       */
@@ -308,6 +309,203 @@ export const purchaseItemsRelations = relations(purchaseItems, ({ one }) => ({
 export const kardexRelations = relations(kardexMovements, ({ one }) => ({
   product: one(products, { fields: [kardexMovements.productId], references: [products.id] }),
 }));
+
+/* ------------------------------------------------------------------ */
+/* Tienda en línea                                                     */
+/* ------------------------------------------------------------------ */
+
+/** Una sola fila (id = 1). La tienda nace cerrada hasta que el admin la active. */
+export const storeSettings = pgTable("store_settings", {
+  id: integer("id").primaryKey(),
+  enabled: boolean("enabled").notNull().default(false),
+  storeName: text("store_name").notNull().default("Mi Ferretería"),
+  whatsapp: text("whatsapp").notNull().default(""),
+  yapeNumber: text("yape_number").notNull().default(""),
+  plinNumber: text("plin_number").notNull().default(""),
+  payeeName: text("payee_name").notNull().default(""),
+  bankAccount: text("bank_account").notNull().default(""),
+  codEnabled: boolean("cod_enabled").notNull().default(true),
+  deliveryEnabled: boolean("delivery_enabled").notNull().default(true),
+  deliveryFee: numeric("delivery_fee", { precision: 14, scale: 2 }).notNull().default("8"),
+  freeDeliveryFrom: numeric("free_delivery_from", { precision: 14, scale: 2 })
+    .notNull()
+    .default("150"),
+  deliveryArea: text("delivery_area").notNull().default(""),
+  pickupAddress: text("pickup_address").notNull().default(""),
+  about: text("about").notNull().default(""),
+  openingHours: text("opening_hours").notNull().default(""),
+  businessName: text("business_name").notNull().default(""),
+  ruc: text("ruc").notNull().default(""),
+  businessAddress: text("business_address").notNull().default(""),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const productListings = pgTable("product_listings", {
+  productId: integer("product_id")
+    .primaryKey()
+    .references(() => products.id, { onDelete: "cascade" }),
+  hidden: boolean("hidden").notNull().default(false),
+  imageUrl: text("image_url"),
+  description: text("description"),
+  /** Agrupa las medidas de un mismo artículo en una sola ficha de la tienda. */
+  family: text("family"),
+  variant: text("variant"),
+  minQuantity: integer("min_quantity").notNull().default(1),
+  /** Precio de lista con IGV; rige mientras coincida con el precio del producto. */
+  grossPrice: numeric("gross_price", { precision: 14, scale: 4 }),
+  boxQuantity: integer("box_quantity"),
+  boxGrossPrice: numeric("box_gross_price", { precision: 14, scale: 4 }),
+});
+
+export const promotions = pgTable(
+  "promotions",
+  {
+    id: serial("id").primaryKey(),
+    code: text("code").notNull(),
+    percent: integer("percent").notNull(),
+    minTotal: numeric("min_total", { precision: 14, scale: 2 }).notNull().default("0"),
+    phone: text("phone"),
+    active: boolean("active").notNull().default(true),
+    expiresAt: timestamp("expires_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("promotions_code_unique").on(table.code)],
+);
+
+export const onlineOrders = pgTable(
+  "online_orders",
+  {
+    id: serial("id").primaryKey(),
+    token: text("token").notNull(),
+    status: text("status").$type<OrderStatus>().notNull().default("nuevo"),
+    customerName: text("customer_name").notNull(),
+    customerPhone: text("customer_phone").notNull(),
+    customerEmail: text("customer_email"),
+    customerDoc: text("customer_doc"),
+    receiptType: text("receipt_type").$type<"boleta" | "factura">().notNull().default("boleta"),
+    receiptChannel: text("receipt_channel")
+      .$type<"whatsapp" | "correo">()
+      .notNull()
+      .default("whatsapp"),
+    deliveryType: text("delivery_type").$type<DeliveryType>().notNull(),
+    address: text("address"),
+    reference: text("reference"),
+    paymentMethod: text("payment_method").$type<OrderPayment>().notNull(),
+    paymentRef: text("payment_ref"),
+    cashTendered: numeric("cash_tendered", { precision: 14, scale: 2 }),
+    notes: text("notes"),
+    subtotal: numeric("subtotal", { precision: 14, scale: 2 }).notNull(),
+    igv: numeric("igv", { precision: 14, scale: 2 }).notNull(),
+    itemsTotal: numeric("items_total", { precision: 14, scale: 2 }).notNull(),
+    discount: numeric("discount", { precision: 14, scale: 2 }).notNull().default("0"),
+    deliveryFee: numeric("delivery_fee", { precision: 14, scale: 2 }).notNull().default("0"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    promoCode: text("promo_code"),
+    saleId: integer("sale_id").references(() => sales.id),
+    cancelReason: text("cancel_reason"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    preparedAt: timestamp("prepared_at", { withTimezone: true }),
+    dispatchedAt: timestamp("dispatched_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("online_orders_token_unique").on(table.token),
+    index("online_orders_status_idx").on(table.status),
+    index("online_orders_phone_idx").on(table.customerPhone),
+  ],
+);
+
+export const onlineOrderItems = pgTable(
+  "online_order_items",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => onlineOrders.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    name: text("name").notNull(),
+    unit: text("unit").notNull(),
+    quantity: integer("quantity").notNull(),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 6 }).notNull(),
+    lineSubtotal: numeric("line_subtotal", { precision: 14, scale: 2 }).notNull(),
+  },
+  (table) => [index("online_order_items_order_idx").on(table.orderId)],
+);
+
+/** Constancia de pago que adjunta el cliente (imagen comprimida en el navegador). */
+export const orderVouchers = pgTable("order_vouchers", {
+  orderId: integer("order_id")
+    .primaryKey()
+    .references(() => onlineOrders.id, { onDelete: "cascade" }),
+  dataUrl: text("data_url").notNull(),
+});
+
+/** Orden de compra enviada a un proveedor; suma stock recién al recibirse. */
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: serial("id").primaryKey(),
+    number: text("number"),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    status: text("status").$type<"pendiente" | "recibida" | "anulada">().notNull().default("pendiente"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    purchaseId: integer("purchase_id").references(() => purchases.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+  },
+  (table) => [index("purchase_orders_status_idx").on(table.status)],
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+  },
+  (table) => [index("purchase_order_items_order_idx").on(table.orderId)],
+);
+
+/** Hojas del Libro de Reclamaciones virtual. */
+export const complaints = pgTable(
+  "complaints",
+  {
+    id: serial("id").primaryKey(),
+    token: text("token").notNull(),
+    kind: text("kind").$type<"reclamo" | "queja">().notNull(),
+    name: text("name").notNull(),
+    doc: text("doc").notNull(),
+    address: text("address").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email").notNull(),
+    guardian: text("guardian"),
+    itemType: text("item_type").$type<"producto" | "servicio">().notNull(),
+    itemDescription: text("item_description").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }),
+    detail: text("detail").notNull(),
+    request: text("request").notNull(),
+    status: text("status").$type<"pendiente" | "respondido">().notNull().default("pendiente"),
+    response: text("response"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("complaints_token_unique").on(table.token)],
+);
 
 export type User = typeof users.$inferSelect;
 export type Product = typeof products.$inferSelect;

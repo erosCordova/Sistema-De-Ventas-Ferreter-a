@@ -67,6 +67,13 @@ function errorResponse(error: unknown, request: Request): Response {
     );
   }
   console.error("[api]", error);
+  // En producción el detalle queda solo en el registro del servidor.
+  if (env.isProduction) {
+    return withCors(
+      json({ error: { message: "Ocurrió un error interno. Inténtalo de nuevo.", code: "interno" } }, 500),
+      request,
+    );
+  }
   const cause = (error as { cause?: unknown })?.cause;
   const causeMessage = cause instanceof Error ? cause.message : undefined;
   const message = error instanceof Error ? error.message : "Error inesperado";
@@ -101,7 +108,9 @@ export function api(
       if (!options.skipBootstrap) await ensureDatabase();
 
       let user: SessionUser | null = null;
-      const token = bearerToken(request);
+      // Las rutas públicas ignoran el token: una sesión vencida guardada en el
+      // navegador no debe impedir que alguien compre en la tienda.
+      const token = options.public ? null : bearerToken(request);
       if (token) {
         const claims = await verifyToken(token);
         // Revalida estado y rol contra PostgreSQL en cada petición protegida.

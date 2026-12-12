@@ -24,6 +24,11 @@ export type Product = {
   category: string;
   unit: string;
   price: number;
+  /** Precio sin IGV con el que se cobra, y el precio por caja si lo tiene. */
+  net: number;
+  boxQuantity: number | null;
+  boxNet: number | null;
+  variant: string | null;
   cost: number;
   stock: number;
   minStock: number;
@@ -176,7 +181,10 @@ export type Dashboard = {
     cashIncome: number;
     cashExpense: number;
     cashNet: number;
+    profit: number;
+    onlineCount: number;
   };
+  ordersToPrepare: number;
   series: { date: string; label: string; total: number; count: number }[];
   lowStock: { id: number; sku: string; name: string; stock: number; minStock: number }[];
   topProducts: { productId: number; name: string; sku: string; units: number; total: number }[];

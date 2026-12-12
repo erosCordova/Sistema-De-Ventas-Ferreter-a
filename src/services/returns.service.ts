@@ -195,12 +195,25 @@ export async function createReturn(input: ReturnInput, user: SessionUser): Promi
           quantity: item.quantity,
           unitPrice: toNumber(soldItem.unitPrice),
           unitCost: toNumber(soldItem.unitCost),
-          lineSubtotal: round2(item.quantity * toNumber(soldItem.unitPrice)),
+          // Proporcional a lo vendido: el unitario guardado está redondeado a céntimos.
+          lineSubtotal: round2((toNumber(soldItem.lineSubtotal) * item.quantity) / soldItem.quantity),
           soldQuantity: soldItem.quantity,
         };
       });
 
       const totals = computeTotals(prepared.reduce((acc, item) => acc + item.lineSubtotal, 0));
+      // Al completar la devolución de todo, se reembolsa exactamente lo que falta
+      // de lo cobrado (los precios con IGV incluido no dan céntimos exactos por línea).
+      const completesSale = sold.every((item) => {
+        const now = requestedQuantities.get(item.productId) ?? 0;
+        return (alreadyReturned.get(item.productId) ?? 0) + now >= item.quantity;
+      });
+      const [previous] = await tx
+        .select({ total: sql<string>`coalesce(sum(${returns.total}), 0)` })
+        .from(returns)
+        .where(and(eq(returns.type, "venta"), eq(returns.referenceId, sale.id)));
+      const remaining = round2(toNumber(sale.total) - toNumber(previous?.total));
+      totals.total = completesSale ? remaining : Math.min(totals.total, remaining);
 
       const [created] = await tx
         .insert(returns)
