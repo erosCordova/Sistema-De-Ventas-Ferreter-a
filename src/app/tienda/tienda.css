@@ -83,6 +83,7 @@
 .t-stepper button { width: 42px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--tinta); font-size: 20px; font-weight: 600; }
 .t-stepper input { width: 40px; min-width: 0; height: 36px; border: 0; border-radius: 6px; background: transparent; color: var(--tinta); font: 600 16px var(--font-barlow, "Barlow"), sans-serif; text-align: center; }
 .t-stepper input:focus { background: #fff; }
+.t-card-foot .t-stepper { width: 100%; justify-content: space-between; }
 .t-ask { padding: 22px 0 4px; text-align: center; }
 .t-aside { display: none; }
 

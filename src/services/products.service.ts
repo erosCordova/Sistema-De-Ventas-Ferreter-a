@@ -18,6 +18,8 @@ export type ProductDto = {
   net: number;
   boxQuantity: number | null;
   boxNet: number | null;
+  /** Medida que distingue al producto dentro de su familia. */
+  variant: string | null;
   cost: number;
   stock: number;
   minStock: number;
@@ -28,7 +30,10 @@ export type ProductDto = {
   createdAt: string;
 };
 
-export function toProductDto(row: Product, listing?: ListPriceRecord | null): ProductDto {
+export function toProductDto(
+  row: Product,
+  listing?: (ListPriceRecord & { variant: string | null }) | null,
+): ProductDto {
   const list = resolveUnitPrice(toNumber(row.price), listing);
   const price = toNumber(row.price);
   const cost = toNumber(row.cost);
@@ -42,6 +47,7 @@ export function toProductDto(row: Product, listing?: ListPriceRecord | null): Pr
     net: list.net,
     boxQuantity: list.boxQuantity,
     boxNet: list.boxNet,
+    variant: listing?.variant ?? null,
     cost,
     stock: row.stock,
     minStock: row.minStock,
@@ -64,8 +70,9 @@ export async function listProducts(filters: ProductFilters = {}) {
   const db = await getDb();
   const conditions = [];
 
-  if (filters.search) {
-    const like = `%${filters.search}%`;
+  // Cada palabra debe aparecer: «chipboard 4 x 40» encuentra la medida aunque no vaya seguida.
+  for (const word of filters.search?.trim().split(/\s+/).filter(Boolean) ?? []) {
+    const like = `%${word}%`;
     conditions.push(or(ilike(products.name, like), ilike(products.sku, like)));
   }
   if (filters.category) conditions.push(eq(products.category, filters.category));

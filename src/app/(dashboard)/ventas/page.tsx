@@ -219,7 +219,15 @@ export default function VentasPage() {
                     disabled={!canSell || product.stock === 0}
                     className="flex min-h-24 flex-col justify-between gap-1 rounded-lg border-2 border-transparent bg-white p-3 text-left enabled:hover:border-acero-700 disabled:opacity-55"
                   >
-                    <span className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</span>
+                    {product.variant && product.name.endsWith(` ${product.variant}`) ? (
+                      // La medida va aparte: es lo que distingue una ficha de otra.
+                      <span className="leading-snug">
+                        <span className="line-clamp-2 text-xs text-slate-600">{product.name.slice(0, -product.variant.length - 1)}</span>
+                        <span className="block text-base font-bold">{product.variant}</span>
+                      </span>
+                    ) : (
+                      <span className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</span>
+                    )}
                     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
                       <span className="font-display text-xl font-bold">{money(priceWithIgv(product.net))}</span>
                       <span className={cn("text-xs", product.lowStock ? "font-semibold text-rose-600" : "text-slate-500")}>
