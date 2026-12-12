@@ -202,7 +202,7 @@ await step("el cliente abre el comprobante sin sesión", async () => {
 
 await step("clientes reúne caja y pedidos", async () => {
   const [product] = (await api("/api/store")).data.products;
-  const sale = await api("/api/sales", { method: "POST", token, body: { customerName: "Rosa Quispe", customerDoc: "45678912", method: "transferencia", items: [{ productId: product.id, quantity: 20 }] } });
+  const sale = await api("/api/sales", { method: "POST", token, body: { customerName: "Rosa Quispe", customerDoc: "45678912", method: "transferencia", items: [{ productId: product.id, quantity: 5 }] } });
   assert(sale.status < 300, `venta: ${sale.status} ${JSON.stringify(sale.data)}`);
   await desk.goto(`${BASE}/clientes`, { timeout: 120_000 });
   await desk.getByText("Rosa Quispe").waitFor();
