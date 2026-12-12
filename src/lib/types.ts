@@ -28,6 +28,7 @@ export type Product = {
   net: number;
   boxQuantity: number | null;
   boxNet: number | null;
+  variant: string | null;
   cost: number;
   stock: number;
   minStock: number;
