@@ -53,7 +53,7 @@ export function StoreHeader({
         {onSearch ? (
           <label className="t-search">
             <SearchIcon />
-            <input type="search" aria-label="Buscar productos" placeholder="Busca cemento, tubos, focos, pintura" value={search} onChange={(event) => onSearch(event.target.value)} />
+            <input type="search" aria-label="Buscar productos" placeholder="Busca pernos, tornillos, tarugos" value={search} onChange={(event) => onSearch(event.target.value)} />
           </label>
         ) : null}
         <nav className="t-nav" aria-label="Secciones de la tienda">
