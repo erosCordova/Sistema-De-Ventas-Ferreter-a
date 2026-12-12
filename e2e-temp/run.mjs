@@ -133,7 +133,7 @@ await step("elige medida, llega al precio por caja y compra", async () => {
   await form.locator(".t-upload input").setInputFiles({ name: "yape.png", mimeType: "image/png", buffer: await phone.screenshot() });
   await form.locator(".t-voucher img").waitFor();
   await form.getByRole("checkbox").check();
-  await form.getByRole("button", { name: "Enviar pedido" }).click();
+  await form.getByRole("button", { name: "Confirmar pedido" }).click();
   await phone.waitForURL("**/tienda/pedido/**", { timeout: 120_000 });
   await phone.locator(".t-receipt").waitFor();
   await shot(phone, "6-seguimiento");
@@ -149,12 +149,17 @@ await step("tienda en computadora", async () => {
 await step("el administrador confirma el pago", async () => {
   await desk.goto(`${BASE}/pedidos`, { timeout: 120_000 });
   await desk.getByRole("button", { name: "Revisar pedido" }).first().click();
+  await desk.getByAltText("Constancia enviada por el cliente").waitFor();
+  await shot(desk, "7b-pedido");
   await desk.getByRole("button", { name: "Confirmar pago" }).click();
   await desk.getByRole("dialog").waitFor({ state: "detached" });
 });
 
 await step("venta en caja con precio por caja y vuelto", async () => {
   await desk.goto(`${BASE}/ventas`, { timeout: 120_000 });
+  await desk.getByLabel("Buscar producto").fill("chipboard");
+  await desk.getByLabel("Buscar producto").fill("chipboard 3.5 x 16");
+  await desk.locator("button:has(span.font-display):not([disabled])", { hasText: "Ø3.5 x 16 mm" }).waitFor();
   await desk.getByLabel("Buscar producto").fill("chipboard");
   await desk.locator("button:has(span.font-display):not([disabled])", { hasText: "Ø3.5 x 16 mm" }).click();
   await desk.getByLabel(/^Cantidad de/).fill("16");
