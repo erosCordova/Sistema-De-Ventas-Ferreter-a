@@ -241,6 +241,68 @@ await step("pantallas nuevas en celular", async () => {
   await desk.setViewportSize({ width: 1280, height: 800 });
 });
 
+await step("buscador de productos en la orden de compra", async () => {
+  const supplier = await api("/api/suppliers", { method: "POST", token, body: { name: "Proveedor de prueba", ruc: "20123456789" } });
+  assert(supplier.status < 300, `proveedor: ${supplier.status} ${JSON.stringify(supplier.data)}`);
+  await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
+  const search = desk.getByRole("combobox", { name: "Agregar producto" });
+  await search.click();
+  await search.fill("arandela 1/4");
+  await desk.getByRole("option").first().waitFor();
+  console.log("coincidencias:", await desk.getByRole("option").count());
+  await search.scrollIntoViewIfNeeded();
+  await shot(desk, "18-buscador");
+  await search.press("Enter");
+  await desk.getByRole("listbox").waitFor({ state: "detached" });
+  await desk.waitForFunction(() => document.activeElement?.id.startsWith("cantidad-"));
+  await desk.keyboard.type("500");
+  await desk.keyboard.press("Enter");
+  assert((await desk.evaluate(() => document.activeElement?.id)) === "buscar-producto", "Enter debe volver al buscador");
+  await desk.keyboard.type("chipboard 4x40");
+  await desk.getByRole("option").first().waitFor();
+  await desk.keyboard.press("ArrowDown");
+  await desk.keyboard.press("Enter");
+  await desk.waitForFunction(() => document.querySelectorAll("input[id^=cantidad-]").length === 2);
+  await search.click();
+  await search.fill("zzzz");
+  await desk.getByText("Ningún producto coincide").waitFor();
+  await search.press("Escape");
+  await search.blur();
+  await search.click();
+  await desk.getByRole("button", { name: "Tarugos y anclajes" }).click();
+  await desk.getByRole("option").first().waitFor();
+  await shot(desk, "19-categoria");
+  await desk.getByRole("option").first().click();
+  await desk.waitForFunction(() => document.querySelectorAll("input[id^=cantidad-]").length === 3);
+  await desk.getByRole("button", { name: /^Quitar / }).last().click();
+  await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
+  await shot(desk, "20-orden");
+  await desk.getByRole("button", { name: "Guardar orden" }).click();
+  await desk.getByText(/Orden .* guardada/).waitFor();
+});
+
+await step("buscador de productos en el kardex y en celular", async () => {
+  await desk.goto(`${BASE}/kardex`, { timeout: 120_000 });
+  const search = desk.getByRole("combobox", { name: "Producto" });
+  await search.click();
+  await search.fill("arandela pesada 1/2");
+  await desk.getByRole("option").first().click();
+  assert((await search.inputValue()).startsWith("Arandela plana pesada"), await search.inputValue());
+  await desk.getByText("Saldo inicial").first().waitFor();
+  await shot(desk, "21-kardex");
+  await desk.setViewportSize({ width: 390, height: 844 });
+  await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
+  const add = desk.getByRole("combobox", { name: "Agregar producto" });
+  await add.scrollIntoViewIfNeeded();
+  await add.click();
+  await add.fill("arandela");
+  await desk.getByRole("option").first().waitFor();
+  await shot(desk, "22-buscador-cel");
+  const box = await desk.getByRole("listbox").boundingBox();
+  assert(box && box.x >= 0 && box.x + box.width <= 390, `la lista se sale de la pantalla: ${JSON.stringify(box)}`);
+  await desk.setViewportSize({ width: 1280, height: 800 });
+});
+
 await step("el menú entero se ve sin desplazar", async () => {
   await desk.goto(`${BASE}/panel`, { timeout: 120_000 });
   await desk.locator("aside").getByRole("link", { name: "Usuarios" }).waitFor();
