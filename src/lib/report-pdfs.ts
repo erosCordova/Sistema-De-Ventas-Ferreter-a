@@ -299,10 +299,16 @@ export function kardexPdf(detail: KardexDetail, from: string, to: string): PdfRe
 
 const SOURCE_LABELS: Record<string, string> = { venta: "Venta", compra: "Compra", devolucion: "Devolución", manual: "Manual" };
 
-export function cashPdf(movements: CashMovement[], summary: CashSummary, filters: string[]): PdfReport {
+export function cashPdf(
+  movements: CashMovement[],
+  summary: CashSummary,
+  from: string,
+  to: string,
+  filters: string[],
+): PdfReport {
   return {
     title: "Movimientos de caja",
-    meta: [period(summary.range.from, summary.range.to), ...filters],
+    meta: [period(from, to), ...filters],
     landscape: true,
     sections: [
       {
