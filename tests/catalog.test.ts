@@ -81,7 +81,7 @@ describe("carga del catálogo", () => {
   });
 
   it("publica medidas, mínimos, foto y precio por caja", async () => {
-    const rod = await published("ERZ-0316-300");
+    const rod = await published("ESR-0316-300");
     expect(computeTotals(rod.netPrice).total).toBe(57);
     expect(rod.imageUrl).toBe("/catalogo/esparrago-recto.jpg");
     expect(rod.variant).toBe('3/16" x 3"');
@@ -107,7 +107,7 @@ describe("carga del catálogo", () => {
   });
 
   it("devuelve exactamente lo cobrado en caja", async () => {
-    const rod = await published("ERZ-0316-300");
+    const rod = await published("ESR-0316-300");
     const sale = await createSale(saleSchema.parse({ items: [{ productId: rod.id, quantity: 10 }], method: "efectivo" }), admin);
     expect(sale.total).toBe(570);
     const giveBack = (quantity: number) =>
