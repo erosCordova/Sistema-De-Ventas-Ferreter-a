@@ -157,7 +157,7 @@ export default function CajaPage() {
                 <option value="ingreso">Ingresos</option>
                 <option value="egreso">Egresos</option>
               </Select>
-              <Select value={method} onChange={(event) => setMethod(event.target.value)} className="h-9 w-[160px]">
+              <Select value={method} onChange={(event) => setMethod(event.target.value)} className="h-9 w-[210px]">
                 <option value="">Todos los métodos</option>
                 {Object.entries(METHOD_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>

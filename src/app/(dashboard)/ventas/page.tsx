@@ -303,11 +303,11 @@ export default function VentasPage() {
                   aria-pressed={method === item.value}
                   onClick={() => setMethod(item.value)}
                   className={cn(
-                    "flex min-h-13 items-center justify-center gap-2 rounded-lg border-[1.5px] px-2 font-semibold",
+                    "flex min-h-13 items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1 text-sm font-semibold",
                     method === item.value ? "border-huincha-400 bg-huincha-400 text-slate-900" : "border-acero-400 text-white hover:bg-acero-600",
                   )}
                 >
-                  <item.icon className="h-4 w-4" />
+                  <item.icon className="h-4 w-4 shrink-0" />
                   {item.label}
                 </button>
               ))}
