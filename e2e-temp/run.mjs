@@ -27,7 +27,8 @@ function assert(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-async function shot(page, name) {
+async function shot(page, name, keepScroll = false) {
+  if (!keepScroll) await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(700);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   if (wide > 1) console.log("DESBORDA:", name, wide);
@@ -212,6 +213,9 @@ await step("venta en caja con vuelto", async () => {
   assert(await desk.getByRole("button", { name: "Registrar venta" }).isDisabled(), "debe bloquear si falta dinero");
   await desk.getByLabel("Efectivo recibido (S/)").fill("5000");
   await shot(desk, "15-caja");
+  await desk.setViewportSize({ width: 1100, height: 800 });
+  await shot(desk, "15b-caja-laptop-chica");
+  await desk.setViewportSize({ width: 1440, height: 900 });
   await desk.getByRole("button", { name: "Registrar venta" }).click();
   await desk.getByText("Vuelto a entregar").waitFor();
   await shot(desk, "16-caja-venta-lista");
@@ -228,10 +232,10 @@ await step("orden de compra: guardar y recibir", async () => {
   await desk.getByRole("button", { name: "Guardar orden" }).click();
   await desk.getByText("OC-000001", { exact: true }).waitFor();
   await desk.getByRole("button", { name: "Recibir", exact: true }).click();
-  await desk.getByRole("button", { name: "Sumar al stock" }).click();
+  await desk.getByRole("button", { name: "Sumar al stock", exact: true }).click();
   await desk.getByText("Recibida", { exact: true }).waitFor();
   await desk.getByText("OC-000001", { exact: true }).scrollIntoViewIfNeeded();
-  await shot(desk, "18-ordenes");
+  await shot(desk, "18-ordenes", true);
   await desk.goto(`${BASE}/compras?reponer=1,2`);
   await desk.locator("li select").nth(1).waitFor();
 });
