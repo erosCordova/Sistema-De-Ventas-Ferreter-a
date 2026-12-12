@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Trash2 } from "lucide-react";
@@ -153,10 +154,27 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
   const toast = useToast();
   const queryClient = useQueryClient();
   const suppliers = useSuppliers();
-  const [supplierId, setSupplierId] = useState<number | "">("");
   const [lines, setLines] = useState<Line[]>(() => suggestedLines(products, reorder));
+  // Si lo que falta es de un solo proveedor, ya viene elegido.
+  const [supplierId, setSupplierId] = useState<number | "">(() => {
+    const ids = new Set(suggestedLines(products, reorder).map((line) => products.find((item) => item.id === line.productId)?.supplierId));
+    const [only] = ids;
+    return ids.size === 1 && only ? only : "";
+  });
+  const [removed, setRemoved] = useState(0);
   const [receiving, setReceiving] = useState<number | null>(null);
   const canBuy = can("admin", "almacenero");
+
+  const offered = supplierId ? products.filter((item) => item.supplierId === supplierId) : [];
+
+  /** Al cambiar de proveedor salen de la orden los productos que no ofrece. */
+  function chooseSupplier(next: number | "") {
+    setSupplierId(next);
+    if (!next) return setRemoved(0);
+    const kept = lines.filter((line) => products.find((item) => item.id === line.productId)?.supplierId === next);
+    setRemoved(lines.length - kept.length);
+    setLines(kept);
+  }
 
   const items = lines
     .filter((line) => line.quantity > 0)
@@ -170,6 +188,7 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
 
   /** Agrega el producto (una sola vez) y deja el cursor en su cantidad. */
   function addProduct(product: Product) {
+    setRemoved(0);
     setLines((current) => (current.some((line) => line.productId === product.id) ? current : [...current, newLine(product)]));
     requestAnimationFrame(() => {
       const field = document.getElementById(`cantidad-${product.id}`);
@@ -204,7 +223,7 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
       <CardHeader title="Nueva orden de compra" />
       <div className="space-y-4 p-5">
         <Field label="Proveedor">
-          <Select value={supplierId} onChange={(event) => setSupplierId(event.target.value ? Number(event.target.value) : "")} disabled={!canBuy}>
+          <Select value={supplierId} onChange={(event) => chooseSupplier(event.target.value ? Number(event.target.value) : "")} disabled={!canBuy}>
             <option value="">Selecciona un proveedor</option>
             {(suppliers.data ?? [])
               .filter((supplier) => supplier.active)
@@ -219,15 +238,31 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
         <ProductSearch
           id="buscar-producto"
           label="Agregar producto"
-          products={products}
+          products={offered}
           addedIds={new Set(lines.map((line) => line.productId))}
-          disabled={!canBuy}
+          disabled={!canBuy || offered.length === 0}
+          placeholder={supplierId ? undefined : "Primero elige un proveedor"}
           onPick={addProduct}
         />
 
+        {supplierId && offered.length === 0 ? (
+          <p className="rounded-lg bg-huincha-100 p-3 text-sm text-amber-900">
+            Este proveedor todavía no tiene productos.{" "}
+            <Link href="/proveedores" className="font-semibold underline">
+              Asígnalos en Proveedores
+            </Link>
+            .
+          </p>
+        ) : null}
+        {removed > 0 ? (
+          <p role="status" className="text-sm text-amber-900">
+            Se quitaron de la orden {removed === 1 ? "1 producto" : `${removed} productos`} que este proveedor no ofrece.
+          </p>
+        ) : null}
+
         {lines.length === 0 ? (
           <p className="rounded-lg border-[1.5px] border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
-            Busca un producto y pulsa Enter para agregarlo a la orden.
+            {supplierId ? "Busca un producto y pulsa Enter para agregarlo a la orden." : "Elige un proveedor para ver sus productos."}
           </p>
         ) : (
           <ul className="space-y-3">

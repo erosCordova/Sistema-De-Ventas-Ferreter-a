@@ -7,8 +7,8 @@ import { setDb, type Database } from "@/db/client";
 import { DDL_STATEMENTS } from "@/db/generated/ddl";
 import type { SessionUser } from "@/core/auth";
 import { createUser } from "@/services/auth.service";
-import { createProduct, getProduct } from "@/services/products.service";
-import { createSupplier } from "@/services/suppliers.service";
+import { createProduct, getProduct, updateProduct } from "@/services/products.service";
+import { createSupplier, setSupplierProducts } from "@/services/suppliers.service";
 import { createPurchaseOrder, listPurchaseOrders, updatePurchaseOrder } from "@/services/purchase-orders.service";
 import { createComplaint, getComplaintByToken, listComplaints, replyComplaint } from "@/services/complaints.service";
 import { complaintSchema } from "@/schemas/store";
@@ -26,11 +26,30 @@ beforeAll(async () => {
 
   const user = await createUser({ name: "Admin", email: "admin@test.pe", password: "secreto123", role: "admin", active: true });
   admin = { id: user.id, name: user.name, email: user.email, role: "admin" };
-  productId = (await createProduct({ sku: "CEM-001", name: "Cemento", category: "Cemento", unit: "BOL", price: 30, minStock: 5, active: true })).id;
   supplierId = (await createSupplier(supplierSchema.parse({ name: "Distribuidora", ruc: "20123456789" }))).id;
+  productId = (await createProduct({ sku: "CEM-001", name: "Cemento", category: "Cemento", unit: "BOL", price: 30, minStock: 5, active: true, supplierId })).id;
 });
 
 describe("órdenes de compra", () => {
+  it("solo admite productos que ofrece el proveedor", async () => {
+    const other = (await createSupplier(supplierSchema.parse({ name: "Otro proveedor", ruc: "20999999999" }))).id;
+    const loose = (await createProduct({ sku: "CLA-001", name: "Clavos", category: "Clavos", unit: "KG", price: 8, minStock: 0, active: true })).id;
+    const order = (id: number, supplier: number) =>
+      createPurchaseOrder(purchaseOrderSchema.parse({ supplierId: supplier, items: [{ productId: id, quantity: 1, unitCost: 1 }] }), admin);
+
+    await expect(order(loose, supplierId)).rejects.toThrow("no ofrece");
+    await expect(order(productId, other)).rejects.toThrow("no ofrece");
+
+    // La asignación en bloque deja exactamente los marcados y mueve los de otro.
+    await setSupplierProducts(other, [loose, productId]);
+    expect((await getProduct(productId)).supplierId).toBe(other);
+    await setSupplierProducts(other, []);
+    expect((await getProduct(loose)).supplierId).toBeNull();
+
+    await updateProduct(productId, { supplierId });
+    expect((await getProduct(productId)).supplierId).toBe(supplierId);
+  });
+
   it("no suma stock hasta recibir y no permite recibir dos veces", async () => {
     const input = purchaseOrderSchema.parse({ supplierId, items: [{ productId, quantity: 10, unitCost: 20 }] });
     const order = await createPurchaseOrder(input, admin);

@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { kardexMovements, productListings, products, type Product } from "@/db/schema";
+import { kardexMovements, productListings, products, productSuppliers, suppliers, type Product } from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { badRequest, conflict, notFound } from "@/core/errors";
 import { resolveUnitPrice, type ListPriceRecord } from "@/core/list-price";
@@ -28,11 +28,32 @@ export type ProductDto = {
   stockValue: number;
   margin: number;
   createdAt: string;
+  /** Proveedor que lo ofrece, si tiene uno asignado. */
+  supplierId: number | null;
 };
+
+async function assertSupplier(supplierId: number) {
+  const db = await getDb();
+  const [row] = await db.select({ id: suppliers.id }).from(suppliers).where(eq(suppliers.id, supplierId));
+  if (!row) throw notFound("Proveedor no encontrado");
+}
+
+async function saveSupplier(productId: number, supplierId: number | null) {
+  const db = await getDb();
+  if (supplierId === null) {
+    await db.delete(productSuppliers).where(eq(productSuppliers.productId, productId));
+    return;
+  }
+  await db
+    .insert(productSuppliers)
+    .values({ productId, supplierId })
+    .onConflictDoUpdate({ target: productSuppliers.productId, set: { supplierId } });
+}
 
 export function toProductDto(
   row: Product,
   listing?: (ListPriceRecord & { variant: string | null }) | null,
+  supplierId: number | null = null,
 ): ProductDto {
   const list = resolveUnitPrice(toNumber(row.price), listing);
   const price = toNumber(row.price);
@@ -56,6 +77,7 @@ export function toProductDto(
     stockValue: round2(row.stock * cost),
     margin: price > 0 ? round2(((price - cost) / price) * 100) : 0,
     createdAt: row.createdAt.toISOString(),
+    supplierId,
   };
 }
 
@@ -80,28 +102,35 @@ export async function listProducts(filters: ProductFilters = {}) {
   if (!filters.includeInactive) conditions.push(eq(products.active, true));
 
   const rows = await db
-    .select({ product: products, listing: productListings })
+    .select({ product: products, listing: productListings, supplierId: productSuppliers.supplierId })
     .from(products)
     .leftJoin(productListings, eq(productListings.productId, products.id))
+    .leftJoin(productSuppliers, eq(productSuppliers.productId, products.id))
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(asc(products.name));
 
   const categories = [...new Set(rows.map((row) => row.product.category))].sort();
 
-  return { data: rows.map((row) => toProductDto(row.product, row.listing)), categories };
+  return { data: rows.map((row) => toProductDto(row.product, row.listing, row.supplierId)), categories };
 }
 
 export async function getProduct(id: number): Promise<ProductDto> {
   const db = await getDb();
-  const [row] = await db.select().from(products).where(eq(products.id, id));
+  const [row] = await db
+    .select({ product: products, listing: productListings, supplierId: productSuppliers.supplierId })
+    .from(products)
+    .leftJoin(productListings, eq(productListings.productId, products.id))
+    .leftJoin(productSuppliers, eq(productSuppliers.productId, products.id))
+    .where(eq(products.id, id));
   if (!row) throw notFound("Producto no encontrado");
-  return toProductDto(row);
+  return toProductDto(row.product, row.listing, row.supplierId);
 }
 
 export async function createProduct(input: ProductInput): Promise<ProductDto> {
   const db = await getDb();
   const [existing] = await db.select({ id: products.id }).from(products).where(eq(products.sku, input.sku));
   if (existing) throw conflict(`El SKU ${input.sku} ya está registrado`);
+  if (input.supplierId) await assertSupplier(input.supplierId);
 
   const [row] = await db
     .insert(products)
@@ -118,7 +147,8 @@ export async function createProduct(input: ProductInput): Promise<ProductDto> {
     })
     .returning();
 
-  return toProductDto(row);
+  if (input.supplierId) await saveSupplier(row.id, input.supplierId);
+  return getProduct(row.id);
 }
 
 export async function updateProduct(id: number, input: ProductUpdateInput): Promise<ProductDto> {
@@ -134,7 +164,9 @@ export async function updateProduct(id: number, input: ProductUpdateInput): Prom
     if (duplicated) throw conflict(`El SKU ${input.sku} ya está registrado`);
   }
 
-  const [row] = await db
+  if (input.supplierId) await assertSupplier(input.supplierId);
+
+  await db
     .update(products)
     .set({
       sku: input.sku ? input.sku.toUpperCase() : current.sku,
@@ -146,10 +178,10 @@ export async function updateProduct(id: number, input: ProductUpdateInput): Prom
       active: input.active ?? current.active,
       updatedAt: new Date(),
     })
-    .where(eq(products.id, id))
-    .returning();
+    .where(eq(products.id, id));
 
-  return toProductDto(row);
+  if (input.supplierId !== undefined) await saveSupplier(id, input.supplierId);
+  return getProduct(id);
 }
 
 /** Ajuste de inventario con motivo: deja traza obligatoria en el Kardex. */

@@ -1,7 +1,13 @@
 /** Órdenes de compra: se piden al proveedor y suman stock al recibirlas. */
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { products, purchaseOrderItems, purchaseOrders, suppliers } from "@/db/schema";
+import {
+  products,
+  purchaseOrderItems,
+  purchaseOrders,
+  suppliers,
+  productSuppliers,
+} from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { conflict, notFound } from "@/core/errors";
 import { computeTotals, round2, round4, toNumber } from "@/core/money";
@@ -66,6 +72,11 @@ export async function createPurchaseOrder(input: PurchaseOrderInput, user: Sessi
     const ids = [...new Set(input.items.map((item) => item.productId))];
     const found = await tx.select({ id: products.id }).from(products).where(inArray(products.id, ids));
     if (found.length !== ids.length) throw notFound("Uno de los productos ya no existe");
+    const offered = await tx
+      .select({ id: productSuppliers.productId })
+      .from(productSuppliers)
+      .where(and(eq(productSuppliers.supplierId, supplier.id), inArray(productSuppliers.productId, ids)));
+    if (offered.length !== ids.length) throw conflict("Hay productos que este proveedor no ofrece");
 
     const totals = computeTotals(
       input.items.reduce((sum, item) => sum + round2(item.quantity * item.unitCost), 0),

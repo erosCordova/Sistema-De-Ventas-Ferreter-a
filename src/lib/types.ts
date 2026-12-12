@@ -37,6 +37,7 @@ export type Product = {
   stockValue: number;
   margin: number;
   createdAt: string;
+  supplierId: number | null;
 };
 
 export type ProductList = { data: Product[]; categories: string[] };
