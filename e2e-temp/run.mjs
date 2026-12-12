@@ -166,10 +166,10 @@ const reports = [
   ["kardex", "kardex", null, true],
   ["productos", "inventario", null, true],
   ["caja", "caja", null, true],
-  ["ventas", "ventas", "Historial", false],
+  ["ventas", "ventas", "Ventas anteriores", true],
   ["devoluciones", "devoluciones", "Historial", false],
   ["clientes", "clientes", null, false],
-  ["pedidos", "pedidos", null, false],
+  ["pedidos", "pedidos", null, true],
   ["proveedores", "proveedores", null, false],
   ["reclamaciones", "reclamaciones", null, false],
 ];
