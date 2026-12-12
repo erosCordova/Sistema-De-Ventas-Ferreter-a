@@ -50,27 +50,28 @@ export default function CustomersPage() {
             <THead>
               <TR>
                 <TH>Cliente</TH>
-                <TH>Contacto</TH>
-                <TH className="text-right">Compras</TH>
+                <TH className="hidden md:table-cell">Contacto</TH>
+                <TH className="hidden text-right md:table-cell">Compras</TH>
                 <TH className="text-right">Total comprado</TH>
-                <TH>Último movimiento</TH>
+                <TH className="hidden md:table-cell">Último movimiento</TH>
                 <TH className="text-right">Acción</TH>
               </TR>
             </THead>
             <TBody>
               {rows.map((customer) => (
                 <TR key={customer.id}>
-                  <TD className="min-w-48">
+                  <TD>
                     <p className="font-semibold">{customer.name}</p>
                     <p className="text-xs text-slate-500">{customer.doc ?? "Sin documento"}</p>
+                    {customer.openOrders > 0 ? <Badge tone="warning" className="mt-1 md:hidden">Pedido en curso</Badge> : null}
                   </TD>
-                  <TD className="text-slate-500">
+                  <TD className="hidden text-slate-500 md:table-cell">
                     <p className="whitespace-nowrap">{customer.phone ?? "Sin celular"}</p>
                     {customer.email ? <p className="text-xs">{customer.email}</p> : null}
                   </TD>
-                  <TD className="text-right">{customer.purchases}</TD>
+                  <TD className="hidden text-right md:table-cell">{customer.purchases}</TD>
                   <TD className="whitespace-nowrap text-right font-semibold">{money(customer.total)}</TD>
-                  <TD className="whitespace-nowrap text-slate-500">
+                  <TD className="hidden whitespace-nowrap text-slate-500 md:table-cell">
                     {date(customer.lastAt)}
                     {customer.openOrders > 0 ? <Badge tone="warning" className="ml-2">Pedido en curso</Badge> : null}
                   </TD>
