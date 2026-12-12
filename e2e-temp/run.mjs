@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
 const BASE = "http://localhost:3100";
@@ -173,6 +174,67 @@ await step("venta en caja con precio por caja y vuelto", async () => {
 await step("la caja registra los cobros", async () => {
   const movements = (await api("/api/cash", { token })).data;
   console.log("movimientos:", JSON.stringify(movements.map((m) => [m.concept, m.method, m.amount])));
+});
+
+let receiptUrl;
+await step("la caja ofrece el enlace del comprobante", async () => {
+  const dialog = desk.getByRole("dialog");
+  const link = dialog.getByRole("link", { name: "Abrir comprobante" });
+  receiptUrl = await link.getAttribute("href");
+  assert(receiptUrl.includes("/tienda/comprobante/"), receiptUrl);
+  await dialog.getByLabel("Enviar al cliente").fill("987 654 321");
+  const href = await dialog.getByRole("link", { name: "Enviar por WhatsApp" }).getAttribute("href");
+  assert(href.startsWith("https://wa.me/51987654321?text="), href);
+  assert(decodeURIComponent(href).includes(receiptUrl), "el mensaje debe llevar el enlace");
+  await link.scrollIntoViewIfNeeded();
+  await shot(desk, "9-enviar");
+});
+
+await step("el cliente abre el comprobante sin sesión", async () => {
+  await phone.goto(receiptUrl, { timeout: 120_000 });
+  await phone.getByText("no tiene validez ante la SUNAT").waitFor();
+  await shot(phone, "10-comprobante");
+  const [id, signature] = receiptUrl.split("/").pop().split(".");
+  assert((await api(`/api/store/receipts/${Number(id) + 1}.${signature}`)).status === 404, "una firma ajena no debe abrir");
+  assert((await api("/api/customers")).status === 401, "clientes exige sesión");
+  assert((await api("/api/reports")).status === 401, "reportes exige sesión");
+});
+
+await step("clientes reúne caja y pedidos", async () => {
+  const [product] = (await api("/api/store")).data.products;
+  const sale = await api("/api/sales", { method: "POST", token, body: { customerName: "Rosa Quispe", customerDoc: "45678912", method: "transferencia", items: [{ productId: product.id, quantity: 20 }] } });
+  assert(sale.status < 300, `venta: ${sale.status} ${JSON.stringify(sale.data)}`);
+  await desk.goto(`${BASE}/clientes`, { timeout: 120_000 });
+  await desk.getByText("Rosa Quispe").waitFor();
+  await desk.getByText("Cliente de prueba").waitFor();
+  await shot(desk, "11-clientes");
+  await desk.getByRole("row", { name: /Cliente de prueba/ }).getByRole("button", { name: "Ver" }).click();
+  await desk.getByRole("dialog").getByRole("link").first().waitFor();
+  await shot(desk, "12-cliente");
+});
+
+await step("reportes suma, grafica y descarga", async () => {
+  await desk.goto(`${BASE}/reportes`, { timeout: 120_000 });
+  await desk.getByText("Vendido, con IGV").waitFor();
+  await shot(desk, "13-reportes");
+  const download = desk.waitForEvent("download");
+  await desk.getByRole("button", { name: "Descargar ventas (CSV)" }).click();
+  const csv = readFileSync(await (await download).path(), "utf8");
+  assert(csv.includes("Rosa Quispe"), "el CSV debe traer la venta");
+  await desk.getByText("Lo que más se vende").scrollIntoViewIfNeeded();
+  await shot(desk, "14-reportes-abajo");
+});
+
+await step("pantallas nuevas en celular", async () => {
+  await desk.setViewportSize({ width: 390, height: 844 });
+  for (const [path, text, name] of [["/reportes", "Vendido, con IGV", "15-reportes-cel"], ["/clientes", "Rosa Quispe", "16-clientes-cel"]]) {
+    await desk.goto(`${BASE}${path}`, { timeout: 120_000 });
+    await desk.getByText(text).first().waitFor();
+    await shot(desk, name);
+    const width = await desk.evaluate(() => document.documentElement.scrollWidth);
+    assert(width <= 391, `${path} se desborda: ${width}px`);
+  }
+  await desk.setViewportSize({ width: 1280, height: 800 });
 });
 
 console.log("ERRORES DE NAVEGADOR:", JSON.stringify([...new Set(problems)].slice(0, 15)));
