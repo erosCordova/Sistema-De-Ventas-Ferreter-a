@@ -215,7 +215,7 @@ function Listings() {
                 <TR key={item.productId}>
                   <TD>
                     <p className="text-xs text-slate-800">{item.name}</p>
-                    <p className="font-mono text-xs text-slate-400">{item.sku}</p>
+                    <p className="text-xs text-slate-400">{item.sku}</p>
                   </TD>
                   <TD className="text-right text-xs">{money(item.price * 1.18)}</TD>
                   <TD className="text-right text-xs">{item.stock}</TD>
@@ -323,7 +323,7 @@ function Promotions() {
         <ul className="divide-y divide-slate-100">
           {(query.data ?? []).map((promo) => (
             <li key={promo.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
-              <span className="font-mono font-semibold text-slate-900">{promo.code}</span>
+              <span className="font-semibold text-slate-900">{promo.code}</span>
               <span className="text-slate-600">
                 {promo.percent} %{promo.minTotal > 0 ? ` desde ${money(promo.minTotal)}` : ""}
                 {promo.phone ? `, solo ${promo.phone}` : ""}

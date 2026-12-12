@@ -251,7 +251,7 @@ export default function ProductosPage() {
                   <TR key={product.id}>
                     <TD>
                       <p className="text-xs font-medium text-slate-800">{product.name}</p>
-                      <p className="font-mono text-xs text-slate-400">
+                      <p className="text-xs text-slate-400">
                         {product.sku} · {product.unit}
                         {product.active ? "" : " · inactivo"}
                       </p>
