@@ -19,6 +19,7 @@ import { useCreateSale, useProducts, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Sale } from "@/lib/types";
+import { changeDue, mailtoLink, whatsappLink } from "@/core/store";
 import {
   Badge,
   Button,
@@ -64,6 +65,8 @@ export default function VentasPage() {
   const [customerDoc, setCustomerDoc] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("efectivo");
   const [createdSale, setCreatedSale] = useState<Sale | null>(null);
+  const [received, setReceived] = useState("");
+  const [givenChange, setGivenChange] = useState<number | null>(null);
 
   const productsQuery = useProducts({ search: search || undefined, category: category || undefined });
   const createSale = useCreateSale();
@@ -90,6 +93,10 @@ export default function VentasPage() {
       total: Math.round((subtotal + igv) * 100) / 100,
     };
   }, [cart]);
+
+  const change =
+    method === "efectivo" && received ? changeDue(totals.total, Number(received)) : null;
+  const notEnoughCash = method === "efectivo" && received !== "" && change === null;
 
   function addToCart(product: Product) {
     if (product.stock <= 0) {
@@ -128,6 +135,10 @@ export default function VentasPage() {
       toast.error("Carrito vacío", "Agrega al menos un producto para registrar la venta.");
       return;
     }
+    if (notEnoughCash) {
+      toast.error("Falta dinero", "El monto recibido no cubre el total.");
+      return;
+    }
     try {
       const sale = await createSale.mutateAsync({
         customerName: customerName.trim() || "Cliente varios",
@@ -137,6 +148,8 @@ export default function VentasPage() {
       });
       toast.success(`Venta ${sale.number} registrada`, `Total cobrado: ${money(sale.total)}`);
       setCreatedSale(sale);
+      setGivenChange(change);
+      setReceived("");
       setCart([]);
       setCustomerName("Cliente varios");
       setCustomerDoc("");
@@ -360,12 +373,41 @@ export default function VentasPage() {
                 </div>
               </div>
 
+              {method === "efectivo" && canSell ? (
+                <div className="space-y-2">
+                  <Field label="Recibido (S/)" hint="para calcular el vuelto">
+                    <Input
+                      type="number"
+                      min={0}
+                      step="0.10"
+                      value={received}
+                      onChange={(event) => setReceived(event.target.value)}
+                    />
+                  </Field>
+                  <div className="flex flex-wrap gap-2">
+                    {[totals.total, 20, 50, 100, 200]
+                      .filter((amount, index) => index === 0 || amount > totals.total)
+                      .map((amount, index) => (
+                        <Button key={amount} size="sm" variant="outline" type="button" onClick={() => setReceived(String(amount))}>
+                          {index === 0 ? "Exacto" : money(amount)}
+                        </Button>
+                      ))}
+                  </div>
+                  {received ? (
+                    <p className={cn("flex justify-between text-sm font-semibold", notEnoughCash ? "text-rose-600" : "text-emerald-700")} aria-live="polite">
+                      <span>{notEnoughCash ? "Falta dinero" : "Vuelto"}</span>
+                      <span>{money(notEnoughCash ? totals.total - Number(received) : change)}</span>
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
               <Button
                 className="w-full"
                 size="lg"
                 onClick={submitSale}
                 loading={createSale.isPending}
-                disabled={!canSell || cart.length === 0}
+                disabled={!canSell || cart.length === 0 || notEnoughCash}
               >
                 <CheckCircle2 className="h-4 w-4" />
                 Registrar venta
@@ -488,7 +530,18 @@ export default function VentasPage() {
           </>
         }
       >
-        {createdSale ? <SaleTicket sale={createdSale} /> : null}
+        {createdSale ? (
+          <div className="space-y-4">
+            {givenChange !== null ? (
+              <p className="flex items-center justify-between rounded-lg bg-emerald-50 p-3 text-emerald-800">
+                <span className="text-sm font-medium">Vuelto a entregar</span>
+                <span className="text-2xl font-semibold">{money(givenChange)}</span>
+              </p>
+            ) : null}
+            <SaleTicket sale={createdSale} />
+            <SendReceipt key={createdSale.id} sale={createdSale} />
+          </div>
+        ) : null}
       </Modal>
 
       <Modal
@@ -499,6 +552,34 @@ export default function VentasPage() {
       >
         {detail ? <SaleTicket sale={detail} /> : null}
       </Modal>
+    </div>
+  );
+}
+
+/** Envía el detalle por WhatsApp o correo desde el equipo del vendedor. */
+function SendReceipt({ sale }: { sale: Sale }) {
+  const [contact, setContact] = useState("");
+  const isEmail = contact.includes("@");
+  const text = [
+    `Nota de venta ${sale.number ?? ""}`,
+    ...sale.items.map((item) => `${item.quantity} x ${item.name}`),
+    `Total (incluye IGV): ${money(sale.total)}`,
+    "Gracias por tu compra.",
+  ].join("\n");
+
+  return (
+    <div className="no-print flex flex-wrap items-end gap-2 text-xs">
+      <Field label="Enviar al cliente" hint="celular o correo" className="flex-1">
+        <Input value={contact} onChange={(event) => setContact(event.target.value)} placeholder="9XX XXX XXX o correo" />
+      </Field>
+      <a
+        className="inline-flex h-10 items-center rounded-lg border border-slate-300 px-4 font-medium text-slate-700 hover:bg-slate-50"
+        href={isEmail ? mailtoLink(contact.trim(), `Nota de venta ${sale.number ?? ""}`, text) : whatsappLink(contact, text)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        {isEmail ? "Enviar por correo" : "Enviar por WhatsApp"}
+      </a>
     </div>
   );
 }

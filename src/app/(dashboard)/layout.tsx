@@ -3,14 +3,19 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+import type { AdminOrder } from "@/lib/store-types";
 import {
   ArrowLeftRight,
   Boxes,
   LayoutDashboard,
   LogOut,
   Menu,
+  PackageCheck,
   Receipt,
   ShoppingCart,
+  Store,
   Truck,
   Users,
   Wallet,
@@ -24,14 +29,32 @@ import { cn, Spinner } from "@/components/ui";
 const NAV = [
   { href: "/panel", label: "Panel", icon: LayoutDashboard, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/ventas", label: "Ventas", icon: ShoppingCart, roles: ["admin", "vendedor", "almacenero"] },
+  { href: "/pedidos", label: "Pedidos", icon: PackageCheck, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/compras", label: "Compras", icon: Truck, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/productos", label: "Productos", icon: Boxes, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/proveedores", label: "Proveedores", icon: Warehouse, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/devoluciones", label: "Devoluciones", icon: ArrowLeftRight, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/caja", label: "Caja", icon: Wallet, roles: ["admin", "vendedor", "almacenero"] },
   { href: "/kardex", label: "Kardex", icon: Receipt, roles: ["admin", "vendedor", "almacenero"] },
+  { href: "/tienda-online", label: "Tienda online", icon: Store, roles: ["admin", "almacenero"] },
   { href: "/usuarios", label: "Usuarios", icon: Users, roles: ["admin"] },
 ];
+
+/** Pedidos de la tienda que todavía nadie atendió. */
+function PendingOrders() {
+  const query = useQuery({
+    queryKey: ["orders", "nuevos"],
+    queryFn: () => api.get<AdminOrder[]>("/api/orders?status=nuevo"),
+    refetchInterval: 30_000,
+  });
+  const count = query.data?.length ?? 0;
+  if (count === 0) return null;
+  return (
+    <span className="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-[11px] font-semibold text-slate-900">
+      {count}
+    </span>
+  );
+}
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
@@ -85,6 +108,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <Icon className="h-4 w-4 shrink-0" />
               {item.label}
+              {item.href === "/pedidos" ? <PendingOrders /> : null}
             </Link>
           );
         })}

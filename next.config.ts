@@ -8,6 +8,19 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@electric-sql/pglite", "pg"],
   poweredByHeader: false,
   compress: true,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "geolocation=(), microphone=(), payment=()" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     // La UI llama al mismo origen de Vercel; Next.js retransmite las llamadas
     // al backend Render sin exponer una petición cross-origin al navegador.

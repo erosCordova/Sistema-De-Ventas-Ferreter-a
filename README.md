@@ -129,3 +129,12 @@ src/
 ├── schemas/             # validación Zod
 └── services/            # reglas de negocio (ventas, compras, caja, kardex…)
 ```
+
+## Tienda en línea
+
+- **Clientes:** `/tienda` (catálogo, carrito, delivery o recojo, Yape, Plin, transferencia o contraentrega) y `/tienda/pedido/<enlace>` para seguir el pedido y guardar la nota de venta.
+- **Administración:** *Pedidos* (verificar pago, preparar, repartir, entregar) y *Tienda online* (datos de pago, delivery, catálogo y códigos de promoción).
+- La tienda nace **cerrada**: complétala en *Tienda online → Ajustes* y marca «Tienda abierta».
+- Un pedido abierto reserva stock. La venta, el Kardex y la caja se registran al confirmar un pago adelantado o al entregar una contraentrega.
+
+**Pendiente antes de vender al público:** Libro de Reclamaciones virtual y emisión electrónica SUNAT (lo que genera el sistema es una nota de venta, no un comprobante de pago).

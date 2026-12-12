@@ -1,6 +1,6 @@
 // ARCHIVO GENERADO por scripts/build-ddl.mjs — no editar a mano.
-// Origen: 0000_early_glorian.sql
-export const DDL_VERSION = "1ea7ba465f6f6675";
+// Origen: 0000_early_glorian.sql, 0001_tienda_online.sql
+export const DDL_VERSION = "ee56151e43d4de4c";
 
 export const DDL_STATEMENTS: string[] = [
   "CREATE TYPE \"public\".\"cash_kind\" AS ENUM('ingreso', 'egreso');",
@@ -49,5 +49,21 @@ export const DDL_STATEMENTS: string[] = [
   "CREATE UNIQUE INDEX \"sales_number_unique\" ON \"sales\" USING btree (\"number\");",
   "CREATE INDEX \"sales_created_idx\" ON \"sales\" USING btree (\"created_at\");",
   "CREATE UNIQUE INDEX \"suppliers_ruc_unique\" ON \"suppliers\" USING btree (\"ruc\");",
-  "CREATE UNIQUE INDEX \"users_email_unique\" ON \"users\" USING btree (\"email\");"
+  "CREATE UNIQUE INDEX \"users_email_unique\" ON \"users\" USING btree (\"email\");",
+  "CREATE TABLE \"store_settings\" (\n\t\"id\" integer PRIMARY KEY NOT NULL,\n\t\"enabled\" boolean DEFAULT false NOT NULL,\n\t\"store_name\" text DEFAULT 'Mi Ferretería' NOT NULL,\n\t\"whatsapp\" text DEFAULT '' NOT NULL,\n\t\"yape_number\" text DEFAULT '' NOT NULL,\n\t\"plin_number\" text DEFAULT '' NOT NULL,\n\t\"payee_name\" text DEFAULT '' NOT NULL,\n\t\"bank_account\" text DEFAULT '' NOT NULL,\n\t\"cod_enabled\" boolean DEFAULT true NOT NULL,\n\t\"delivery_enabled\" boolean DEFAULT true NOT NULL,\n\t\"delivery_fee\" numeric(14, 2) DEFAULT '8' NOT NULL,\n\t\"free_delivery_from\" numeric(14, 2) DEFAULT '150' NOT NULL,\n\t\"delivery_area\" text DEFAULT '' NOT NULL,\n\t\"pickup_address\" text DEFAULT '' NOT NULL,\n\t\"updated_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+  "CREATE TABLE \"product_listings\" (\n\t\"product_id\" integer PRIMARY KEY NOT NULL,\n\t\"hidden\" boolean DEFAULT false NOT NULL,\n\t\"image_url\" text,\n\t\"description\" text\n);",
+  "CREATE TABLE \"promotions\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"code\" text NOT NULL,\n\t\"percent\" integer NOT NULL,\n\t\"min_total\" numeric(14, 2) DEFAULT '0' NOT NULL,\n\t\"phone\" text,\n\t\"active\" boolean DEFAULT true NOT NULL,\n\t\"expires_at\" timestamp with time zone,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL\n);",
+  "CREATE TABLE \"online_orders\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"token\" text NOT NULL,\n\t\"status\" text DEFAULT 'nuevo' NOT NULL,\n\t\"customer_name\" text NOT NULL,\n\t\"customer_phone\" text NOT NULL,\n\t\"customer_email\" text,\n\t\"customer_doc\" text,\n\t\"receipt_type\" text DEFAULT 'boleta' NOT NULL,\n\t\"receipt_channel\" text DEFAULT 'whatsapp' NOT NULL,\n\t\"delivery_type\" text NOT NULL,\n\t\"address\" text,\n\t\"reference\" text,\n\t\"payment_method\" text NOT NULL,\n\t\"payment_ref\" text,\n\t\"cash_tendered\" numeric(14, 2),\n\t\"notes\" text,\n\t\"subtotal\" numeric(14, 2) NOT NULL,\n\t\"igv\" numeric(14, 2) NOT NULL,\n\t\"items_total\" numeric(14, 2) NOT NULL,\n\t\"discount\" numeric(14, 2) DEFAULT '0' NOT NULL,\n\t\"delivery_fee\" numeric(14, 2) DEFAULT '0' NOT NULL,\n\t\"total\" numeric(14, 2) NOT NULL,\n\t\"promo_code\" text,\n\t\"sale_id\" integer,\n\t\"cancel_reason\" text,\n\t\"created_at\" timestamp with time zone DEFAULT now() NOT NULL,\n\t\"confirmed_at\" timestamp with time zone,\n\t\"prepared_at\" timestamp with time zone,\n\t\"dispatched_at\" timestamp with time zone,\n\t\"delivered_at\" timestamp with time zone,\n\t\"cancelled_at\" timestamp with time zone\n);",
+  "CREATE TABLE \"online_order_items\" (\n\t\"id\" serial PRIMARY KEY NOT NULL,\n\t\"order_id\" integer NOT NULL,\n\t\"product_id\" integer NOT NULL,\n\t\"name\" text NOT NULL,\n\t\"unit\" text NOT NULL,\n\t\"quantity\" integer NOT NULL,\n\t\"unit_price\" numeric(14, 2) NOT NULL,\n\t\"line_subtotal\" numeric(14, 2) NOT NULL\n);",
+  "CREATE TABLE \"order_vouchers\" (\n\t\"order_id\" integer PRIMARY KEY NOT NULL,\n\t\"data_url\" text NOT NULL\n);",
+  "ALTER TABLE \"product_listings\" ADD CONSTRAINT \"product_listings_product_id_products_id_fk\" FOREIGN KEY (\"product_id\") REFERENCES \"public\".\"products\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+  "ALTER TABLE \"online_orders\" ADD CONSTRAINT \"online_orders_sale_id_sales_id_fk\" FOREIGN KEY (\"sale_id\") REFERENCES \"public\".\"sales\"(\"id\") ON DELETE no action ON UPDATE no action;",
+  "ALTER TABLE \"online_order_items\" ADD CONSTRAINT \"online_order_items_order_id_online_orders_id_fk\" FOREIGN KEY (\"order_id\") REFERENCES \"public\".\"online_orders\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+  "ALTER TABLE \"online_order_items\" ADD CONSTRAINT \"online_order_items_product_id_products_id_fk\" FOREIGN KEY (\"product_id\") REFERENCES \"public\".\"products\"(\"id\") ON DELETE no action ON UPDATE no action;",
+  "ALTER TABLE \"order_vouchers\" ADD CONSTRAINT \"order_vouchers_order_id_online_orders_id_fk\" FOREIGN KEY (\"order_id\") REFERENCES \"public\".\"online_orders\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+  "CREATE UNIQUE INDEX \"promotions_code_unique\" ON \"promotions\" USING btree (\"code\");",
+  "CREATE UNIQUE INDEX \"online_orders_token_unique\" ON \"online_orders\" USING btree (\"token\");",
+  "CREATE INDEX \"online_orders_status_idx\" ON \"online_orders\" USING btree (\"status\");",
+  "CREATE INDEX \"online_orders_phone_idx\" ON \"online_orders\" USING btree (\"customer_phone\");",
+  "CREATE INDEX \"online_order_items_order_idx\" ON \"online_order_items\" USING btree (\"order_id\");"
 ];
