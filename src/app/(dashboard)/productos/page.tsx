@@ -30,6 +30,8 @@ import {
   Table,
   cn,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { inventoryPdf } from "@/lib/report-pdfs";
 
 type FormState = {
   sku: string;
@@ -174,12 +176,25 @@ export default function ProductosPage() {
         title="Productos"
         description="Catálogo, precios de venta, stock mínimo y costo promedio ponderado."
         actions={
-          canManage ? (
-            <Button onClick={openCreate} size="sm">
-              <PackagePlus className="h-3.5 w-3.5" />
-              Nuevo producto
-            </Button>
-          ) : null
+          <>
+            <PdfButton
+              size="sm"
+              filename="inventario.pdf"
+              disabled={products.length === 0}
+              build={() =>
+                inventoryPdf(
+                  products,
+                  [category ? `Categoría: ${category}` : "", search ? `Búsqueda: ${search}` : "", lowStock ? "Solo por reponer" : ""].filter(Boolean),
+                )
+              }
+            />
+            {canManage ? (
+              <Button onClick={openCreate} size="sm">
+                <PackagePlus className="h-3.5 w-3.5" />
+                Nuevo producto
+              </Button>
+            ) : null}
+          </>
         }
       />
 

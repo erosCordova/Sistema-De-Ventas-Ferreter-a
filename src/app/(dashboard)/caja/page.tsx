@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, Plus, Wallet } from "lucide-react";
+import { api, buildQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useCashMovements, useCashSummary, useCreateCashMovement } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { dateTime, money, METHOD_LABELS, todayInput, date } from "@/lib/format";
-import type { PaymentMethod } from "@/lib/types";
+import type { CashMovement, PaymentMethod } from "@/lib/types";
 import {
   Badge,
   Button,
@@ -28,6 +29,8 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { cashPdf } from "@/lib/report-pdfs";
 
 const SOURCE_LABELS: Record<string, string> = {
   venta: "Venta",
@@ -98,6 +101,21 @@ export default function CajaPage() {
           <>
             <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="h-9 w-[140px]" />
             <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="h-9 w-[140px]" />
+            <PdfButton
+              filename={`caja_${from}_a_${to}.pdf`}
+              disabled={!summary.data}
+              build={async () =>
+                cashPdf(
+                  await api.get<CashMovement[]>(
+                    `/api/cash${buildQuery({ from, to, method: method || undefined, kind: kind || undefined, limit: 5000 })}`,
+                  ),
+                  summary.data!,
+                  from,
+                  to,
+                  [kind ? `Solo ${kind}s` : "", method ? `Método: ${METHOD_LABELS[method] ?? method}` : ""].filter(Boolean),
+                )
+              }
+            />
             {isAdmin ? (
               <Button size="sm" onClick={() => setOpen(true)}>
                 <Plus className="h-3.5 w-3.5" />

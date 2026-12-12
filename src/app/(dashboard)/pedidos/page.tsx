@@ -32,6 +32,8 @@ import {
   Spinner,
   Tabs,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { onlineOrdersPdf } from "@/lib/report-pdfs";
 
 type Group = "nuevos" | "curso" | "entregados" | "cancelados";
 
@@ -40,6 +42,13 @@ const GROUPS: Record<Group, OrderStatus[]> = {
   curso: ["confirmado", "preparado", "en_camino"],
   entregados: ["entregado"],
   cancelados: ["cancelado"],
+};
+
+const GROUP_LABELS: Record<Group, string> = {
+  nuevos: "Por atender",
+  curso: "En curso",
+  entregados: "Entregados",
+  cancelados: "Cancelados",
 };
 
 const TONES = {
@@ -89,18 +98,18 @@ function Orders() {
             <a href="/tienda" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-acero-700 underline">
               <ExternalLink className="h-3.5 w-3.5" /> Ver tienda
             </a>
+            <PdfButton
+              filename={`pedidos-en-linea_${group}.pdf`}
+              disabled={orders.length === 0}
+              build={() => onlineOrdersPdf(orders, GROUP_LABELS[group])}
+            />
             <Tabs
               value={group}
               onChange={(value) => {
                 setGroup(value);
                 setOpenId(null);
               }}
-              tabs={[
-                { value: "nuevos", label: "Por atender" },
-                { value: "curso", label: "En curso" },
-                { value: "entregados", label: "Entregados" },
-                { value: "cancelados", label: "Cancelados" },
-              ]}
+              tabs={(Object.keys(GROUP_LABELS) as Group[]).map((value) => ({ value, label: GROUP_LABELS[value] }))}
             />
           </>
         }

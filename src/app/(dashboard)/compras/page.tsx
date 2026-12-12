@@ -5,11 +5,13 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search, Trash2 } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, buildQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useProducts, usePurchases, useSuppliers } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
+import { PdfButton } from "@/components/pdf-button";
 import { ProductSearch } from "@/components/product-search";
+import { inventoryPdf, orderStatusLabel, purchaseOrderPdf, purchaseOrdersPdf, purchasesPdf } from "@/lib/report-pdfs";
 import { daysAgoInput, date, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Purchase } from "@/lib/types";
 import type { PurchaseOrder } from "@/lib/store-types";
@@ -97,6 +99,11 @@ function Inventory({ products }: { products: Product[] }) {
         title="Inventario"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <PdfButton
+              filename="inventario.pdf"
+              disabled={rows.length === 0}
+              build={() => inventoryPdf(rows, [onlyLow ? "Solo por reponer" : "", term ? `Búsqueda: ${search}` : ""].filter(Boolean))}
+            />
             <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
               <input type="checkbox" className="h-5 w-5 accent-acero-700" checked={onlyLow} onChange={(event) => setOnlyLow(event.target.checked)} />
               Solo por reponer
@@ -326,7 +333,7 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
           Guardar orden
         </Button>
         <Button size="lg" variant="outline" className="w-full" disabled={!canBuy || !ready || save.isPending} onClick={() => saveOrder(true)}>
-          Recibir mercadería y sumar al stock
+          Guardar y recibir mercadería
         </Button>
       </div>
       {receiving ? <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} /> : null}
@@ -334,144 +341,336 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
   );
 }
 
+/** Se marca lo que llegó: nada suma al stock si no está marcado. */
 function ReceiveDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
   const toast = useToast();
   const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: ["purchase-orders"], queryFn: () => api.get<PurchaseOrder[]>("/api/purchase-orders") });
+  const order = query.data?.find((item) => item.id === orderId);
+  const [arrived, setArrived] = useState<Record<number, number>>({});
+  const [closeRest, setCloseRest] = useState(false);
   const [documentType, setDocumentType] = useState("Factura");
   const [documentNumber, setDocumentNumber] = useState("");
   const [method, setMethod] = useState<PaymentMethod>("efectivo");
 
+  // Si un producto figura dos veces en la orden, se muestra en una sola fila.
+  const pending = new Map<number, PurchaseOrder["items"][number] & { pending: number; cost: number }>();
+  for (const item of order?.items ?? []) {
+    const left = item.quantity - item.receivedQuantity;
+    if (left <= 0) continue;
+    const row = pending.get(item.productId);
+    if (row) {
+      row.cost += left * item.unitCost;
+      row.pending += left;
+      row.quantity += item.quantity;
+      row.receivedQuantity += item.receivedQuantity;
+    } else pending.set(item.productId, { ...item, pending: left, cost: left * item.unitCost });
+  }
+  const rows = [...pending.values()];
+
+  const items = rows.map((row) => ({ productId: row.productId, quantity: Math.min(arrived[row.productId] ?? 0, row.pending) }));
+  const marked = items.filter((item) => item.quantity > 0).length;
+  const missing = rows.reduce((sum, row) => sum + row.pending - Math.min(arrived[row.productId] ?? 0, row.pending), 0);
+  const totals = computeTotals(
+    rows.reduce((sum, row) => sum + Math.min(arrived[row.productId] ?? 0, row.pending) * (row.cost / row.pending), 0),
+  );
+
   const receive = useMutation({
-    mutationFn: () => api.patch(`/api/purchase-orders/${orderId}`, { action: "recibir", documentType, documentNumber, method }),
+    mutationFn: () =>
+      api.patch(`/api/purchase-orders/${orderId}`, {
+        action: "recepcionar",
+        items,
+        closeRest: closeRest && missing > 0,
+        documentType,
+        documentNumber,
+        method,
+      }),
     onSuccess: async () => {
-      toast.success("Mercadería recibida", "El stock, el costo promedio y la caja ya están actualizados.");
+      toast.success(
+        "Mercadería recibida",
+        missing > 0 && !closeRest ? "Sumamos lo que llegó. Lo que falta queda pendiente en la orden." : "El stock, el costo promedio y la caja ya están actualizados.",
+      );
       await queryClient.invalidateQueries();
       onClose();
     },
     onError: (error) => toast.error("No se pudo recibir la orden", error.message),
   });
 
+  const set = (productId: number, quantity: number, max: number) =>
+    setArrived((current) => ({ ...current, [productId]: Math.min(max, Math.max(0, Math.floor(quantity || 0))) }));
+
   return (
     <Modal
       open
       onClose={onClose}
-      title="Recibir mercadería"
-      description="Suma al stock y registra el pago al proveedor. Si cierras, la orden queda pendiente."
-      size="sm"
+      title={`¿Qué llegó${order ? ` de ${order.number}` : ""}?`}
+      description="Marca solo los productos que llegaron. Lo que no marques no suma al stock."
+      size="lg"
       footer={
         <>
+          <p className="mr-auto text-sm text-slate-600" role="status">
+            {marked === 0 ? "Aún no marcaste nada" : `Llegaron ${marked} de ${rows.length} · a pagar ${money(totals.total)}`}
+          </p>
           <Button variant="outline" onClick={onClose}>Ahora no</Button>
-          <Button loading={receive.isPending} onClick={() => receive.mutate()}>Sumar al stock</Button>
+          <Button loading={receive.isPending} disabled={marked === 0} onClick={() => receive.mutate()}>
+            Sumar al stock lo que llegó
+          </Button>
         </>
       }
     >
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Comprobante">
-          <Select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
-            {["Factura", "Boleta", "Guía", "Otro"].map((item) => (
-              <option key={item}>{item}</option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Número" hint="opcional">
-          <Input value={documentNumber} maxLength={30} placeholder="F001-000123" onChange={(event) => setDocumentNumber(event.target.value)} />
-        </Field>
-        <Field label="Pagado con" className="sm:col-span-2">
-          <Select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
-            {Object.entries(METHOD_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+      {!order ? (
+        query.isError ? <EmptyState title="No se pudo cargar la orden" description={query.error.message} /> : <Spinner label="Cargando la orden…" />
+      ) : (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" size="sm" onClick={() => setArrived(Object.fromEntries(rows.map((row) => [row.productId, row.pending])))}>
+              Marcar todo
+            </Button>
+            <Button variant="ghost" size="sm" disabled={marked === 0} onClick={() => setArrived({})}>
+              Quitar marcas
+            </Button>
+          </div>
+
+          <ul className="divide-y divide-slate-200 border-y border-slate-200">
+            {rows.map((row) => {
+              const quantity = arrived[row.productId] ?? 0;
+              return (
+                <li key={row.productId} className={cn("flex flex-wrap items-center gap-3 py-3", quantity > 0 && "bg-emerald-50")}>
+                  <label className="flex min-w-56 flex-1 cursor-pointer items-center gap-3 pl-1">
+                    <input
+                      type="checkbox"
+                      className="h-6 w-6 shrink-0 accent-acero-700"
+                      checked={quantity > 0}
+                      onChange={(event) => set(row.productId, event.target.checked ? row.pending : 0, row.pending)}
+                    />
+                    <span>
+                      <span className="block text-sm font-semibold text-slate-900">{row.name}</span>
+                      <span className="block text-sm text-slate-500">
+                        {row.sku} · pediste {row.quantity} {row.unit}
+                        {row.receivedQuantity > 0 ? ` · ya llegaron ${row.receivedQuantity}` : ""}
+                      </span>
+                    </span>
+                  </label>
+                  <label className="flex items-center gap-2 pr-1 text-sm text-slate-600">
+                    Llegaron
+                    <Input
+                      type="number"
+                      min={0}
+                      max={row.pending}
+                      className="w-24"
+                      aria-label={`Cantidad que llegó de ${row.name}`}
+                      value={quantity || ""}
+                      placeholder="0"
+                      onChange={(event) => set(row.productId, Number(event.target.value), row.pending)}
+                    />
+                    de {row.pending}
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+
+          {marked > 0 && missing > 0 ? (
+            <fieldset className="space-y-2 rounded-lg bg-huincha-100 p-3 text-sm text-amber-900">
+              <legend className="sr-only">Qué hacer con lo que falta</legend>
+              <p className="font-semibold">Faltan {missing} unidades. ¿Qué hacemos con ellas?</p>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name="faltantes" className="h-5 w-5 accent-acero-700" checked={!closeRest} onChange={() => setCloseRest(false)} />
+                Van a llegar después: la orden queda abierta
+              </label>
+              <label className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name="faltantes" className="h-5 w-5 accent-acero-700" checked={closeRest} onChange={() => setCloseRest(true)} />
+                Ya no van a llegar: cerrar la orden
+              </label>
+            </fieldset>
+          ) : null}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Field label="Comprobante">
+              <Select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+                {["Factura", "Boleta", "Guía", "Otro"].map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Número" hint="opcional">
+              <Input value={documentNumber} maxLength={30} placeholder="F001-000123" onChange={(event) => setDocumentNumber(event.target.value)} />
+            </Field>
+            <Field label="Pagado con">
+              <Select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+                {Object.entries(METHOD_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+        </div>
+      )}
     </Modal>
   );
 }
 
-const ORDER_TONES = { pendiente: "warning", recibida: "success", anulada: "neutral" } as const;
+const ORDER_TONES = { pendiente: "warning", parcial: "info", recibida: "success", anulada: "neutral" } as const;
+/** Con más productos que estos, la orden se muestra recortada hasta pedir verla completa. */
+const PREVIEW_LINES = 8;
 
 function Orders() {
   const { can } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
   const [receiving, setReceiving] = useState<number | null>(null);
-  const [cancelling, setCancelling] = useState<PurchaseOrder | null>(null);
+  const [confirming, setConfirming] = useState<{ order: PurchaseOrder; action: "anular" | "cerrar" } | null>(null);
   const query = useQuery({ queryKey: ["purchase-orders"], queryFn: () => api.get<PurchaseOrder[]>("/api/purchase-orders") });
   const orders = query.data ?? [];
   const canBuy = can("admin", "almacenero");
 
-  const cancel = useMutation({
-    mutationFn: (id: number) => api.patch(`/api/purchase-orders/${id}`, { action: "anular" }),
-    onSuccess: async () => {
-      toast.success("Orden anulada");
-      setCancelling(null);
+  const change = useMutation({
+    mutationFn: ({ order, action }: { order: PurchaseOrder; action: "anular" | "cerrar" }) =>
+      api.patch(`/api/purchase-orders/${order.id}`, { action }),
+    onSuccess: async (_, { action }) => {
+      toast.success(action === "anular" ? "Orden anulada" : "Orden cerrada");
+      setConfirming(null);
       await queryClient.invalidateQueries();
     },
-    onError: (error) => toast.error("No se pudo anular la orden", error.message),
+    onError: (error) => toast.error("No se pudo cambiar la orden", error.message),
   });
 
   return (
     <Card>
-      <CardHeader title="Órdenes de compra" />
+      <CardHeader
+        title="Órdenes de compra"
+        actions={<PdfButton filename="ordenes-de-compra.pdf" disabled={orders.length === 0} build={() => purchaseOrdersPdf(orders)} />}
+      />
       {query.isLoading ? (
         <Spinner />
       ) : orders.length === 0 ? (
         <p className="px-5 py-6 text-slate-500">Aún no hay órdenes. Guarda una para pedir mercadería a un proveedor.</p>
       ) : (
-        <Table>
-          <THead>
-            <TR>
-              <TH>Orden</TH>
-              <TH>Fecha</TH>
-              <TH>Proveedor</TH>
-              <TH>Productos</TH>
-              <TH className="text-right">Total</TH>
-              <TH>Estado</TH>
-              <TH className="text-right">Acción</TH>
-            </TR>
-          </THead>
-          <TBody>
-            {orders.map((order) => (
-              <TR key={order.id}>
-                <TD className="whitespace-nowrap font-semibold">{order.number}</TD>
-                <TD className="whitespace-nowrap text-slate-500">{date(order.createdAt)}</TD>
-                <TD>{order.supplierName}</TD>
-                <TD className="min-w-56 text-sm">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}</TD>
-                <TD className="whitespace-nowrap text-right font-semibold">{money(order.total)}</TD>
-                <TD>
-                  <Badge tone={ORDER_TONES[order.status]}>{order.status === "pendiente" ? "Pendiente" : order.status === "recibida" ? "Recibida" : "Anulada"}</Badge>
-                </TD>
-                <TD>
-                  {order.status === "pendiente" && canBuy ? (
-                    <div className="flex justify-end gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => setReceiving(order.id)}>Recibir</Button>
-                      <Button size="sm" variant="ghost" onClick={() => setCancelling(order)}>Anular</Button>
-                    </div>
-                  ) : null}
-                </TD>
-              </TR>
-            ))}
-          </TBody>
-        </Table>
+        <ul className="divide-y-4 divide-slate-100">
+          {orders.map((order) => (
+            <li key={order.id}>
+              <OrderBlock
+                order={order}
+                canBuy={canBuy}
+                onReceive={() => setReceiving(order.id)}
+                onCancel={() => setConfirming({ order, action: "anular" })}
+                onClose={() => setConfirming({ order, action: "cerrar" })}
+              />
+            </li>
+          ))}
+        </ul>
       )}
       {receiving ? <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} /> : null}
       <Modal
-        open={Boolean(cancelling)}
-        onClose={() => setCancelling(null)}
-        title={`Anular ${cancelling?.number ?? ""}`}
+        open={Boolean(confirming)}
+        onClose={() => setConfirming(null)}
+        title={`${confirming?.action === "cerrar" ? "Cerrar" : "Anular"} ${confirming?.order.number ?? ""}`}
         size="sm"
         footer={
           <>
-            <Button variant="outline" onClick={() => setCancelling(null)}>Volver</Button>
-            <Button variant="danger" loading={cancel.isPending} onClick={() => cancelling && cancel.mutate(cancelling.id)}>Anular orden</Button>
+            <Button variant="outline" onClick={() => setConfirming(null)}>Volver</Button>
+            <Button variant="danger" loading={change.isPending} onClick={() => confirming && change.mutate(confirming)}>
+              {confirming?.action === "cerrar" ? "Cerrar orden" : "Anular orden"}
+            </Button>
           </>
         }
       >
-        <p>La orden a {cancelling?.supplierName} ya no podrá recibirse.</p>
+        <p>
+          {confirming?.action === "cerrar"
+            ? "Lo que falta quedará como no llegado y ya no podrás recibirlo en esta orden. Lo que ya llegó no cambia."
+            : `La orden a ${confirming?.order.supplierName ?? ""} ya no podrá recibirse.`}
+        </p>
       </Modal>
     </Card>
+  );
+}
+
+function OrderBlock({
+  order,
+  canBuy,
+  onReceive,
+  onCancel,
+  onClose,
+}: {
+  order: PurchaseOrder;
+  canBuy: boolean;
+  onReceive: () => void;
+  onCancel: () => void;
+  onClose: () => void;
+}) {
+  const [all, setAll] = useState(false);
+  const lines = all ? order.items : order.items.slice(0, PREVIEW_LINES);
+  const open = order.status === "pendiente" || order.status === "parcial";
+  const complete = order.items.filter((item) => item.receivedQuantity >= item.quantity).length;
+
+  return (
+    <section aria-label={`Orden ${order.number}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+        <div>
+          <p className="flex flex-wrap items-center gap-2">
+            <span className="font-display text-xl font-bold">{order.number}</span>
+            <Badge tone={ORDER_TONES[order.status]}>{orderStatusLabel(order)}</Badge>
+          </p>
+          <p className="text-sm text-slate-500">
+            {order.supplierName} · {date(order.createdAt)} · {money(order.total)}
+            {order.status === "anulada" ? "" : ` · completos ${complete} de ${order.items.length}`}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {open && canBuy ? (
+            <Button size="sm" variant="secondary" onClick={onReceive}>
+              {order.status === "parcial" ? "Recibir lo que falta" : "Recibir"}
+            </Button>
+          ) : null}
+          <PdfButton size="sm" filename={`${order.number}.pdf`} build={() => purchaseOrderPdf(order)} />
+          {order.status === "pendiente" && canBuy ? (
+            <Button size="sm" variant="ghost" onClick={onCancel}>Anular</Button>
+          ) : null}
+          {order.status === "parcial" && canBuy ? (
+            <Button size="sm" variant="ghost" onClick={onClose}>Ya no llegará lo demás</Button>
+          ) : null}
+        </div>
+      </div>
+      <Table>
+        <THead>
+          <TR>
+            <TH>Producto</TH>
+            <TH className="text-right">Pedido</TH>
+            <TH className="text-right">Llegó</TH>
+            <TH className="text-right">{open ? "Falta" : "No llegó"}</TH>
+            <TH className="hidden text-right sm:table-cell">Importe</TH>
+          </TR>
+        </THead>
+        <TBody>
+          {lines.map((item, index) => {
+            const missing = order.status === "anulada" ? 0 : item.quantity - item.receivedQuantity;
+            return (
+              <TR key={`${item.productId}-${index}`}>
+                <TD className="sm:min-w-56">
+                  <p>{item.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {item.sku} · {item.unit}
+                  </p>
+                </TD>
+                <TD className="text-right">{item.quantity}</TD>
+                <TD className={cn("text-right font-semibold", item.receivedQuantity > 0 && "text-emerald-700")}>{item.receivedQuantity}</TD>
+                <TD className={cn("text-right font-semibold", missing > 0 && order.status !== "pendiente" && "text-rose-600")}>{missing}</TD>
+                <TD className="hidden whitespace-nowrap text-right sm:table-cell">{money(item.quantity * item.unitCost)}</TD>
+              </TR>
+            );
+          })}
+        </TBody>
+      </Table>
+      {order.items.length > PREVIEW_LINES ? (
+        <div className="px-5 py-2">
+          <Button variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? "Ver menos" : `Ver los ${order.items.length} productos`}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   );
 }
 
@@ -488,6 +687,17 @@ function History() {
         title="Compras recibidas"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <PdfButton
+              filename={`compras_${from}_a_${to}.pdf`}
+              disabled={(query.data?.length ?? 0) === 0}
+              build={async () =>
+                purchasesPdf(
+                  await api.get<Purchase[]>(`/api/purchases${buildQuery({ from, to, search: search || undefined, limit: 5000 })}`),
+                  from,
+                  to,
+                )
+              }
+            />
             <Input type="date" aria-label="Desde" value={from} onChange={(event) => setFrom(event.target.value)} className="w-40" />
             <Input type="date" aria-label="Hasta" value={to} onChange={(event) => setTo(event.target.value)} className="w-40" />
             <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Proveedor o documento" className="w-56" />
