@@ -11,7 +11,7 @@ autenticación JWT por roles y operaciones comerciales transaccionales.
 
 ```bash
 npm install
-npm run dev          # http://localhost:3000
+npm run dev          # http://localhost:3000 abre la tienda; el personal entra por /login
 ```
 
 En desarrollo local, el primer request crea el esquema y carga datos de demostración. Si no hay
@@ -38,19 +38,22 @@ npm run dev          # crea tablas e inserta datos demo (idempotente)
 
 | Módulo | Ruta | Qué hace |
 | --- | --- | --- |
-| Panel | `/panel` | Cifras del día, gráfico de 7 días, stock mínimo, ranking |
-| Ventas | `/ventas` | Boleta con IGV, validación de stock, caja y Kardex |
-| Compras | `/compras` | Entrada de mercadería con costo promedio ponderado |
+| Resumen | `/panel` | Cifras del día, pagos por verificar, ventas de 7 días y productos por reponer |
+| Pedidos | `/pedidos` | Verificar pago, preparar, repartir y entregar |
+| Caja | `/ventas` | Venta en mostrador con vuelto, validación de stock y Kardex |
+| Inventario y compras | `/compras` | Órdenes de compra, recepción y costo promedio ponderado |
 | Productos | `/productos` | Catálogo, precios, stock mínimo y ajustes con motivo |
 | Proveedores | `/proveedores` | Directorio con RUC y contacto |
 | Devoluciones | `/devoluciones` | Reversa de ventas y compras con traza |
-| Caja | `/caja` | Ingresos/egresos por método, movimientos manuales (admin) |
+| Movimientos de caja | `/caja` | Ingresos/egresos por método, movimientos manuales (admin) |
 | Kardex | `/kardex` | Ficha de almacén con saldo y valorización por movimiento |
+| Reclamaciones | `/reclamaciones` | Libro de Reclamaciones: ver y responder |
+| Ajustes de la tienda | `/tienda-online` | Datos de la empresa, cobros, entrega, catálogo y promociones |
 | Usuarios | `/usuarios` | Cuentas y roles (solo administrador) |
 
 ## Stack
 
-- **Frontend:** React 19 + TypeScript, Tailwind CSS v4, TanStack Query, Recharts, Lucide React.
+- **Frontend:** React 19 + TypeScript, Tailwind CSS v4, TanStack Query, Lucide React.
 - **API:** route handlers REST con separación `api / services / repositories / schemas / core`.
 - **Datos:** PostgreSQL + Drizzle ORM (FK, checks, índices, transacciones con `SELECT … FOR UPDATE`),
   variables de entorno para toda credencial.
@@ -132,9 +135,9 @@ src/
 
 ## Tienda en línea
 
-- **Clientes:** `/tienda` (catálogo, carrito, delivery o recojo, Yape, Plin, transferencia o contraentrega) y `/tienda/pedido/<enlace>` para seguir el pedido y guardar la nota de venta.
-- **Administración:** *Pedidos* (verificar pago, preparar, repartir, entregar) y *Tienda online* (datos de pago, delivery, catálogo y códigos de promoción).
-- La tienda nace **cerrada**: complétala en *Tienda online → Ajustes* y marca «Tienda abierta».
+- **Clientes:** `/tienda` (catálogo, carrito, delivery o recojo, Yape, Plin, transferencia o contraentrega) y `/tienda/pedido/<enlace>` para seguir el pedido y guardar la nota de venta. Además: `/tienda/nosotros`, `/tienda/mis-pedidos` y `/tienda/reclamaciones`.
+- **Administración:** *Pedidos* (verificar pago, preparar, repartir, entregar) y *Ajustes de la tienda* (empresa, cobros, delivery, catálogo y códigos de promoción).
+- La tienda nace **cerrada**: complétala en *Ajustes de la tienda* y marca «Tienda abierta».
 - Un pedido abierto reserva stock. La venta, el Kardex y la caja se registran al confirmar un pago adelantado o al entregar una contraentrega.
 
-**Pendiente antes de vender al público:** Libro de Reclamaciones virtual y emisión electrónica SUNAT (lo que genera el sistema es una nota de venta, no un comprobante de pago).
+**Pendiente antes de vender al público:** política de privacidad y emisión electrónica SUNAT (lo que genera el sistema es una nota de venta, no un comprobante de pago).
