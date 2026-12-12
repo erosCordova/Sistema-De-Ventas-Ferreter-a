@@ -125,23 +125,26 @@ export function Field({
   );
 }
 
+/** Los campos ocupan el ancho disponible salvo que quien los usa fije uno. */
+const full = (className?: string) => (/(^|\s)w-/.test(className ?? "") ? "" : "w-full");
+
 const CONTROL =
-  "w-full rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-acero-700 focus:outline-none focus:ring-3 focus:ring-huincha-400/60 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
+  "rounded-lg border-[1.5px] border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-acero-700 focus:outline-none focus:ring-3 focus:ring-huincha-400/60 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(CONTROL, "h-11", className)} {...props} />;
+  return <input className={cn(CONTROL, "h-11", full(className), className)} {...props} />;
 }
 
 export function Select({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(CONTROL, "h-11 pr-8", className)} {...props}>
+    <select className={cn(CONTROL, "h-11 pr-8", full(className), className)} {...props}>
       {children}
     </select>
   );
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(CONTROL, "min-h-[72px] resize-y", className)} {...props} />;
+  return <textarea className={cn(CONTROL, "min-h-[72px] resize-y", full(className), className)} {...props} />;
 }
 
 /* ----------------------------------------------------------------- Badges */

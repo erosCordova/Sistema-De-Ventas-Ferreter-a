@@ -51,7 +51,7 @@
 .t-hero::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 14px; border-radius: 0 0 12px 12px; background:
   repeating-linear-gradient(90deg, var(--tinta) 0 2px, transparent 2px 60px) left bottom / 100% 14px no-repeat,
   repeating-linear-gradient(90deg, var(--tinta) 0 1px, transparent 1px 12px) left bottom / 100% 7px no-repeat; }
-.t-hero h1 { max-width: 22ch; font-size: 30px; font-weight: 700; line-height: 1.05; }
+.t-hero h1 { max-width: 22ch; font-size: 27px; font-weight: 700; line-height: 1.05; }
 .t-hero p { max-width: 62ch; margin-top: 6px; font-weight: 500; }
 .t-results { margin: 4px 0 14px; font-size: 26px; font-weight: 700; }
 
@@ -173,7 +173,7 @@
 /* Seguimiento */
 .t-order { width: 100%; max-width: 600px; margin: 0 auto; padding-bottom: 32px; }
 .t-order-head { padding: 20px 18px 22px; background: var(--acero); color: #fff; }
-.t-order-head h1 { margin-top: 4px; font-size: 34px; font-weight: 700; line-height: 1.08; }
+.t-order-head h1 { margin-top: 4px; font-size: 30px; font-weight: 700; line-height: 1.08; }
 .t-steps { margin: 12px; padding: 8px 16px; border-radius: 12px; background: #fff; list-style: none; }
 .t-steps li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 52px; color: var(--gris); }
 .t-steps li:not(:last-child)::before { content: ""; position: absolute; top: 38px; left: 11px; width: 2px; height: 28px; background: var(--borde); }

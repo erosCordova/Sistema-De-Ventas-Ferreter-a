@@ -203,7 +203,7 @@ export default function DevolucionesPage() {
                       <div key={line.productId} className="flex items-center gap-3 px-4 py-2.5">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs text-slate-800">{line.name}</p>
-                          <p className="font-mono text-xs text-slate-400">
+                          <p className="text-xs text-slate-400">
                             {line.sku} · máximo {line.max}
                           </p>
                         </div>
@@ -290,7 +290,7 @@ export default function DevolucionesPage() {
                 <TBody>
                   {returnsQuery.data?.map((item) => (
                     <TR key={item.id} onClick={() => setDetail(item)}>
-                      <TD className="font-mono text-xs text-slate-700">{item.number ?? "—"}</TD>
+                      <TD className="text-xs text-slate-700">{item.number ?? "—"}</TD>
                       <TD>
                         <Badge tone={item.type === "venta" ? "info" : "violet"}>
                           {item.type === "venta" ? "Venta" : "Compra"}
@@ -344,7 +344,7 @@ export default function DevolucionesPage() {
                   <TR key={item.id}>
                     <TD>
                       <p className="text-xs text-slate-800">{item.name}</p>
-                      <p className="font-mono text-xs text-slate-400">{item.sku}</p>
+                      <p className="text-xs text-slate-400">{item.sku}</p>
                     </TD>
                     <TD className="text-right text-xs">{item.quantity}</TD>
                     <TD className="text-right text-xs font-medium">{money(item.lineSubtotal)}</TD>

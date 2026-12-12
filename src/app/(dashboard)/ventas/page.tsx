@@ -173,8 +173,8 @@ export default function VentasPage() {
       </div>
 
       {tab === "nueva" ? (
-        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[1fr_1fr_22rem]">
-          <section aria-label="Productos" className="min-w-0 space-y-3">
+        <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-[1fr_1.15fr_19rem]">
+          <section aria-label="Productos" className="min-w-0 space-y-3 lg:row-span-2 xl:row-span-1">
             <div className="relative">
               <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-acero-700" />
               <input
@@ -209,7 +209,7 @@ export default function VentasPage() {
             ) : (productsQuery.data?.data.length ?? 0) === 0 ? (
               <EmptyState title="Sin resultados" description="Prueba con otro nombre o categoría." />
             ) : (
-              <div className="grid max-h-[62vh] grid-cols-2 gap-2 overflow-y-auto pb-1">
+              <div className="grid max-h-[46vh] grid-cols-2 lg:max-h-[70vh] gap-2 overflow-y-auto pb-1">
                 {productsQuery.data?.data.map((product) => (
                   <button
                     key={product.id}
@@ -286,10 +286,10 @@ export default function VentasPage() {
             </div>
           </section>
 
-          <section aria-label="Cobro" className="space-y-4 rounded-xl bg-acero-700 p-5 text-white lg:col-span-2 2xl:sticky 2xl:top-4 2xl:col-span-1">
+          <section aria-label="Cobro" className="space-y-4 rounded-xl bg-acero-700 p-5 text-white xl:sticky xl:top-4">
             <div>
               <p className="text-sm text-acero-200">Total a cobrar</p>
-              <p className="font-display text-[3.5rem] font-bold leading-none" aria-live="polite">{money(totals.total)}</p>
+              <p className="font-display text-[3.25rem] font-bold leading-none" aria-live="polite">{money(totals.total)}</p>
               <p className="mt-1 text-sm text-acero-200">
                 Incluye IGV {money(totals.igv)}
               </p>
@@ -426,7 +426,7 @@ export default function VentasPage() {
                 <TBody>
                   {salesQuery.data?.map((sale) => (
                     <TR key={sale.id} onClick={() => setDetail(sale)}>
-                      <TD className="font-mono text-xs text-slate-700">{sale.number ?? "—"}</TD>
+                      <TD className="text-xs text-slate-700">{sale.number ?? "—"}</TD>
                       <TD className="whitespace-nowrap text-xs text-slate-500">
                         {dateTime(sale.createdAt)}
                       </TD>
@@ -559,7 +559,7 @@ export function SaleTicket({ sale }: { sale: Sale }) {
             <TR key={item.id}>
               <TD>
                 <p className="text-xs text-slate-800">{item.name}</p>
-                <p className="font-mono text-xs text-slate-400">{item.sku}</p>
+                <p className="text-xs text-slate-400">{item.sku}</p>
               </TD>
               <TD className="text-right text-xs">{item.quantity}</TD>
               <TD className="text-right text-xs">{money(item.unitPrice)}</TD>

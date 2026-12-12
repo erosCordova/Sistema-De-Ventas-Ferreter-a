@@ -5,7 +5,7 @@ import { ArrowDownLeft, ArrowUpRight, Plus, Wallet } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useCashMovements, useCashSummary, useCreateCashMovement } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
-import { dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
+import { dateTime, money, METHOD_LABELS, todayInput, date } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
 import {
   Badge,
@@ -28,6 +28,13 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+
+const SOURCE_LABELS: Record<string, string> = {
+  venta: "Venta",
+  compra: "Compra",
+  devolucion: "Devolución",
+  manual: "Manual",
+};
 
 export default function CajaPage() {
   const { can } = useAuth();
@@ -85,7 +92,7 @@ export default function CajaPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Caja"
+        title="Movimientos de caja"
         description="Ingresos y egresos por método de pago, con movimientos manuales del administrador."
         actions={
           <>
@@ -119,7 +126,7 @@ export default function CajaPage() {
         <StatCard
           label="Saldo neto"
           value={money(summary.data?.net ?? 0)}
-          hint={`${summary.data?.range.from ?? from} → ${summary.data?.range.to ?? to}`}
+          hint={from === to ? date(from) : `Del ${date(from)} al ${date(to)}`}
           icon={<Wallet className="h-4 w-4" />}
           tone="indigo"
         />
@@ -197,7 +204,7 @@ export default function CajaPage() {
                                 : "neutral"
                         }
                       >
-                        {movement.source}
+                        {SOURCE_LABELS[movement.source] ?? movement.source}
                       </Badge>
                     </TD>
                     <TD className="text-xs text-slate-600">{METHOD_LABELS[movement.method] ?? movement.method}</TD>

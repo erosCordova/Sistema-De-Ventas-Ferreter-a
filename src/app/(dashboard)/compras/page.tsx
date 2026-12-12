@@ -68,7 +68,7 @@ function Compras() {
         <History />
       ) : products.data ? (
         <>
-          <div className="grid items-start gap-4 2xl:grid-cols-[1.35fr_1fr]">
+          <div className="grid items-start gap-4 min-[1360px]:grid-cols-[1.35fr_1fr]">
             <Inventory products={products.data.data} />
             <NewOrder key={reorder ?? "nueva"} products={products.data.data} reorder={reorder} />
           </div>
