@@ -81,6 +81,12 @@ await step("cliente compra desde el celular con Yape y constancia", async () => 
   await shot(phone, "2-seguimiento");
 });
 
+await step("la tienda muestra el dibujo correcto", async () => {
+  await phone.goto(`${BASE}/tienda`);
+  await phone.locator(".t-card").first().waitFor();
+  await shot(phone, "9-tienda-iconos");
+});
+
 const desk = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 watch(desk, "admin");
 const review = () => desk.getByRole("button", { name: "Revisar pedido" }).first().click();
@@ -113,7 +119,8 @@ await step("confirma el pago y entrega el pedido", async () => {
 });
 
 await step("contraentrega con vuelto", async () => {
-  const product = (await api("/api/store")).data.products.find((p) => p.available > 1);
+  // El producto más barato, para que el pedido sí pague delivery (menos de S/ 150).
+  const product = (await api("/api/store")).data.products.filter((p) => p.available > 1).sort((a, b) => a.netPrice - b.netPrice)[0];
   const created = await api("/api/store/orders", {
     method: "POST",
     body: { customerName: "Segundo cliente", customerPhone: "923456789", deliveryType: "delivery", address: "Av. Los Álamos 900", paymentMethod: "contraentrega", acceptPrivacy: true, items: [{ productId: product.id, quantity: 1 }] },
