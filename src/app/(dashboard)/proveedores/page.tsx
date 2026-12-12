@@ -165,7 +165,7 @@ export default function ProveedoresPage() {
                         {supplier.active ? "Activo" : "Inactivo"}
                       </Badge>
                     </TD>
-                    <TD className="font-mono text-[11px] text-slate-600">{supplier.ruc}</TD>
+                    <TD className="font-mono text-xs text-slate-600">{supplier.ruc}</TD>
                     <TD className="text-xs text-slate-600">{supplier.contactName ?? "—"}</TD>
                     <TD className="text-xs text-slate-600">
                       {supplier.phone ? (

@@ -29,6 +29,18 @@ export const CloseIcon = () => (
   </Icon>
 );
 
+export const BookIcon = () => (
+  <Icon size={22}>
+    <path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5zM12 6v14" />
+  </Icon>
+);
+
+export const BackIcon = () => (
+  <Icon size={22}>
+    <path d="M15 5l-7 7 7 7" />
+  </Icon>
+);
+
 export const CheckIcon = () => (
   <Icon size={16}>
     <path d="M4 12l5 5L20 6" />

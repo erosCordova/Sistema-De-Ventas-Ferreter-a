@@ -26,6 +26,7 @@ import {
   TR,
   Table,
   Tabs,
+  Textarea,
 } from "@/components/ui";
 
 type Tab = "ajustes" | "catalogo" | "promociones";
@@ -58,11 +59,11 @@ export default function StoreAdminPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Tienda online"
-        description="Lo que ven tus clientes: datos de pago, delivery, productos y promociones."
+        title="Ajustes de la tienda"
+        description="Lo que ven tus clientes: tu empresa, cobros, entrega, catálogo y promociones."
         actions={
           <>
-            <a href="/tienda" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:underline">
+            <a href="/tienda" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-acero-700 hover:underline">
               <ExternalLink className="h-3.5 w-3.5" /> Ver tienda
             </a>
             <Tabs
@@ -105,53 +106,73 @@ function SettingsForm({ initial }: { initial: StoreSettings }) {
     save.mutate(form);
   }
 
-  const textFields: { key: "storeName" | "whatsapp" | "yapeNumber" | "plinNumber" | "payeeName" | "bankAccount" | "deliveryArea" | "pickupAddress"; label: string; hint?: string }[] = [
-    { key: "storeName", label: "Nombre de la tienda" },
-    { key: "whatsapp", label: "WhatsApp de la tienda", hint: "9 dígitos" },
-    { key: "yapeNumber", label: "Número de Yape", hint: "vacío = no se ofrece" },
-    { key: "plinNumber", label: "Número de Plin", hint: "vacío = no se ofrece" },
-    { key: "payeeName", label: "Titular de los pagos" },
-    { key: "bankAccount", label: "Cuenta para transferencias", hint: "banco y número" },
-    { key: "deliveryArea", label: "Zona de reparto" },
-    { key: "pickupAddress", label: "Dirección para recojo" },
-  ];
+  type TextKey =
+    | "storeName" | "whatsapp" | "yapeNumber" | "plinNumber" | "payeeName" | "bankAccount"
+    | "deliveryArea" | "pickupAddress" | "openingHours" | "businessName" | "ruc" | "businessAddress";
+
+  const field = (key: TextKey, label: string, hint?: string) => (
+    <Field label={label} hint={hint}>
+      <Input value={form[key]} onChange={(event) => set({ [key]: event.target.value })} />
+    </Field>
+  );
+  const check = (key: "deliveryEnabled" | "codEnabled" | "enabled", label: string) => (
+    <label className="flex min-h-11 cursor-pointer items-center gap-2">
+      <input type="checkbox" className="h-5 w-5 accent-acero-700" checked={form[key]} onChange={(event) => set({ [key]: event.target.checked })} />
+      {label}
+    </label>
+  );
 
   return (
-    <Card>
-      <CardHeader title="Ajustes de la tienda" description="La tienda queda cerrada hasta que marques «Tienda abierta»." />
-      <CardBody>
-        <form onSubmit={submit} className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            {textFields.map((field) => (
-              <Field key={field.key} label={field.label} hint={field.hint}>
-                <Input value={form[field.key]} onChange={(event) => set({ [field.key]: event.target.value })} />
-              </Field>
-            ))}
-            <Field label="Precio del delivery (S/)">
-              <Input type="number" min={0} step="0.10" value={form.deliveryFee} onChange={(event) => set({ deliveryFee: Number(event.target.value) })} />
-            </Field>
-            <Field label="Delivery gratis desde (S/)" hint="0 = nunca">
-              <Input type="number" min={0} step="1" value={form.freeDeliveryFrom} onChange={(event) => set({ freeDeliveryFrom: Number(event.target.value) })} />
-            </Field>
-          </div>
-          <div className="flex flex-wrap gap-5 text-sm">
-            {(
-              [
-                ["deliveryEnabled", "Hay delivery"],
-                ["codEnabled", "Acepto contraentrega"],
-                ["enabled", "Tienda abierta"],
-              ] as const
-            ).map(([key, label]) => (
-              <label key={key} className="flex items-center gap-2">
-                <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={form[key]} onChange={(event) => set({ [key]: event.target.checked })} />
-                {label}
-              </label>
-            ))}
-          </div>
-          <Button type="submit" loading={save.isPending}>Guardar ajustes</Button>
-        </form>
-      </CardBody>
-    </Card>
+    <form onSubmit={submit} className="space-y-4">
+      <Card>
+        <CardHeader title="Tu empresa" description="Se muestra a los clientes en «Nosotros» y en el Libro de Reclamaciones." />
+        <CardBody className="grid gap-3 sm:grid-cols-2">
+          {field("storeName", "Nombre de la tienda")}
+          {field("whatsapp", "WhatsApp de la tienda", "9 dígitos")}
+          {field("businessName", "Razón social")}
+          {field("ruc", "RUC", "11 dígitos")}
+          {field("businessAddress", "Dirección de la tienda")}
+          {field("openingHours", "Horario de atención", "ej. Lun a sáb, 8:00 a 19:00")}
+          <Field label="Sobre la empresa" className="sm:col-span-2">
+            <Textarea rows={3} maxLength={600} value={form.about} onChange={(event) => set({ about: event.target.value })} />
+          </Field>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Cobros" />
+        <CardBody className="grid gap-3 sm:grid-cols-2">
+          {field("yapeNumber", "Número de Yape", "vacío = no se ofrece")}
+          {field("plinNumber", "Número de Plin", "vacío = no se ofrece")}
+          {field("payeeName", "Titular de los pagos")}
+          {field("bankAccount", "Cuenta para transferencias", "banco y número")}
+          <div className="sm:col-span-2">{check("codEnabled", "Acepto pago contraentrega")}</div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title="Entrega" />
+        <CardBody className="grid gap-3 sm:grid-cols-2">
+          <Field label="Precio del delivery (S/)">
+            <Input type="number" min={0} step="0.10" value={form.deliveryFee} onChange={(event) => set({ deliveryFee: Number(event.target.value) })} />
+          </Field>
+          <Field label="Delivery gratis desde (S/)" hint="0 = nunca">
+            <Input type="number" min={0} step="1" value={form.freeDeliveryFrom} onChange={(event) => set({ freeDeliveryFrom: Number(event.target.value) })} />
+          </Field>
+          {field("deliveryArea", "Zona de reparto")}
+          {field("pickupAddress", "Dirección para recojo")}
+          <div className="sm:col-span-2">{check("deliveryEnabled", "Hay delivery a domicilio")}</div>
+        </CardBody>
+      </Card>
+
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-5">
+        <div>
+          {check("enabled", "Tienda abierta")}
+          <p className="text-sm text-slate-500">Los clientes pueden pedir solo cuando está marcada.</p>
+        </div>
+        <Button type="submit" size="lg" loading={save.isPending}>Guardar ajustes</Button>
+      </Card>
+    </form>
   );
 }
 
@@ -194,7 +215,7 @@ function Listings() {
                 <TR key={item.productId}>
                   <TD>
                     <p className="text-xs text-slate-800">{item.name}</p>
-                    <p className="font-mono text-[10px] text-slate-400">{item.sku}</p>
+                    <p className="font-mono text-xs text-slate-400">{item.sku}</p>
                   </TD>
                   <TD className="text-right text-xs">{money(item.price * 1.18)}</TD>
                   <TD className="text-right text-xs">{item.stock}</TD>
@@ -245,7 +266,7 @@ function ListingDialog({ item, onClose }: { item: Listing; onClose: () => void }
           <Input value={description} maxLength={240} onChange={(event) => setDescription(event.target.value)} />
         </Field>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" className="h-4 w-4 accent-indigo-600" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
+          <input type="checkbox" className="h-4 w-4 accent-acero-700" checked={hidden} onChange={(event) => setHidden(event.target.checked)} />
           Ocultar en la tienda
         </label>
       </div>

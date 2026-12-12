@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { PAYMENT_LABELS, statusLabel, whatsappLink, type OrderStatus } from "@/core/store";
+import { PAYMENT_LABELS, mailtoLink, statusLabel, whatsappLink, type OrderStatus } from "@/core/store";
 import { date, dateTime, money } from "@/lib/format";
 import type { PublicOrder } from "@/lib/store-types";
 import { CheckIcon } from "./icons";
@@ -25,21 +25,24 @@ export function OrderView({ order, url }: { order: PublicOrder; url: string }) {
     ...(order.deliveryType === "delivery" ? [{ status: "en_camino" as const, at: order.dispatchedAt }] : []),
     { status: "entregado", at: order.deliveredAt },
   ];
-  const message = `Pedido ${order.number} de ${order.store.storeName}: ${url}`;
+  const message = `Nota de venta del pedido ${order.number} de ${order.store.storeName}: ${url}`;
+  const current = order.status === "entregado" ? -1 : steps.reduce((last, step, index) => (step.at ? index : last), 0);
 
   return (
     <div className="t-order">
       <header className="t-order-head">
-        <p>{order.store.storeName} · Pedido {order.number}</p>
+        <p>
+          {order.store.storeName}, pedido {order.number}
+        </p>
         <h1>{headline(order)}</h1>
         {order.cancelReason ? <p>Motivo: {order.cancelReason}</p> : null}
       </header>
 
       {order.status !== "cancelado" ? (
         <ol className="t-steps">
-          {steps.map((step) => (
-            <li key={step.status} className={step.at ? "is-done" : ""}>
-              <span className="t-dot">{step.at ? <CheckIcon /> : null}</span>
+          {steps.map((step, index) => (
+            <li key={step.status} className={index === current ? "is-current" : step.at ? "is-done" : ""} aria-current={index === current ? "step" : undefined}>
+              <span className="t-dot">{step.at && index !== current ? <CheckIcon /> : null}</span>
               <span>{statusLabel(step.status, order.deliveryType)}</span>
               <time>{step.at ? dateTime(step.at) : ""}</time>
             </li>
@@ -48,7 +51,7 @@ export function OrderView({ order, url }: { order: PublicOrder; url: string }) {
       ) : null}
 
       <section className="t-receipt">
-        <h2>{order.saleNumber ? `Nota de venta ${order.saleNumber}` : "Resumen del pedido"}</h2>
+        <h2>{order.saleNumber ? `Nota de venta ${order.saleNumber}` : "Tu compra"}</h2>
         <p className="t-note">
           {order.customerName}
           {order.customerDoc ? `, ${order.customerDoc.length === 11 ? "RUC" : "DNI"} ${order.customerDoc}` : ""}
@@ -70,15 +73,16 @@ export function OrderView({ order, url }: { order: PublicOrder; url: string }) {
           <div className="t-grand"><dt>Total</dt><dd>{money(order.total)}</dd></div>
           <div><dt>IGV incluido en los productos</dt><dd>{money(order.igv)}</dd></div>
         </dl>
-        <p className="t-note">Este documento no reemplaza a la boleta o factura electrónica.</p>
       </section>
 
       <div className="t-actions">
+        <a className="t-whatsapp" href={whatsappLink("", message)} target="_blank" rel="noreferrer">Recibir nota de venta por WhatsApp</a>
+        <a className="t-secondary" href={mailtoLink("", `Pedido ${order.number}`, message)}>Recibirla por correo</a>
         <button type="button" className="t-secondary" onClick={() => window.print()}>Imprimir o guardar en PDF</button>
-        <a className="t-secondary" href={whatsappLink("", message)} target="_blank" rel="noreferrer">Compartir por WhatsApp</a>
         {order.store.whatsapp ? (
           <a className="t-secondary" href={whatsappLink(order.store.whatsapp, `Hola, consulto por mi pedido ${order.number}`)} target="_blank" rel="noreferrer">Escribir a la tienda</a>
         ) : null}
+        <p className="t-note">La nota de venta no reemplaza a la boleta o factura electrónica.</p>
         <Link className="t-link" href="/tienda">Volver a la tienda</Link>
       </div>
     </div>

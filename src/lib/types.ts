@@ -176,7 +176,10 @@ export type Dashboard = {
     cashIncome: number;
     cashExpense: number;
     cashNet: number;
+    profit: number;
+    onlineCount: number;
   };
+  ordersToPrepare: number;
   series: { date: string; label: string; total: number; count: number }[];
   lowStock: { id: number; sku: string; name: string; stock: number; minStock: number }[];
   topProducts: { productId: number; name: string; sku: string; units: number; total: number }[];

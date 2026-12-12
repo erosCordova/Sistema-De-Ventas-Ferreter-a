@@ -23,7 +23,7 @@ const STYLES: Record<ToastVariant, string> = {
 const ICONS: Record<ToastVariant, React.ReactNode> = {
   success: <CheckCircle2 className="h-5 w-5 text-emerald-600" />,
   error: <AlertTriangle className="h-5 w-5 text-rose-600" />,
-  info: <Info className="h-5 w-5 text-indigo-600" />,
+  info: <Info className="h-5 w-5 text-acero-700" />,
 };
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {

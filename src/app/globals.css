@@ -1,70 +1,124 @@
 @import "tailwindcss";
 
+/* Paleta de la propuesta: acero para la estructura, amarillo huincha para la acción. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
-  --color-brand-50: #eef2ff;
-  --color-brand-100: #e0e7ff;
-  --color-brand-500: #6366f1;
-  --color-brand-600: #4f46e5;
-  --color-brand-700: #4338ca;
-  --color-brand-900: #312e81;
+  --color-acero-50: #eef3f8;
+  --color-acero-100: #dbe5ef;
+  --color-acero-200: #c3d3e3;
+  --color-acero-300: #9db6cf;
+  --color-acero-400: #7e9bbb;
+  --color-acero-500: #3f6690;
+  --color-acero-600: #24466b;
+  --color-acero-700: #16324f;
+  --color-acero-800: #102840;
+  --color-acero-900: #0b1c2d;
+
+  --color-huincha-100: #fff2c2;
+  --color-huincha-300: #ffd84d;
+  --color-huincha-400: #ffc400;
+  --color-huincha-500: #e6b000;
+
+  --color-slate-50: #f6f8fa;
+  --color-slate-100: #eef1f4;
+  --color-slate-200: #e3e9ef;
+  --color-slate-300: #c5ced8;
+  --color-slate-400: #6b7884;
+  --color-slate-500: #52606d;
+  --color-slate-600: #46535f;
+  --color-slate-700: #2f3c48;
+  --color-slate-800: #1c2833;
+  --color-slate-900: #14202b;
+
+  --color-emerald-50: #e8f5ee;
+  --color-emerald-200: #b3dcc5;
+  --color-emerald-600: #127a45;
+  --color-emerald-700: #0f6a3c;
+  --color-emerald-800: #0c5430;
+
+  --color-rose-50: #fdedec;
+  --color-rose-200: #f5bdba;
+  --color-rose-600: #b3261e;
+  --color-rose-700: #93201a;
+
+  --color-amber-50: #fff6dd;
+  --color-amber-200: #ffe08a;
+  --color-amber-300: #ffd24d;
+  --color-amber-700: #8a4b00;
+  --color-amber-900: #6b3a00;
+
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
 }
 
-html,
-body {
-  height: 100%;
+@theme inline {
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-barlow-semi), var(--font-barlow), ui-sans-serif, sans-serif;
 }
 
-body {
-  background-color: #f1f5f9;
-  color: #0f172a;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  body {
+    background-color: var(--color-slate-100);
+    color: var(--color-slate-900);
+    -webkit-font-smoothing: antialiased;
+    font-variant-numeric: tabular-nums;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+  }
+
+  button:not(:disabled),
+  select,
+  label[for] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-acero-500);
+    outline-offset: 2px;
+  }
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+/* Franja de huincha métrica: la firma visual de la tienda. */
+.huincha-top {
+  position: relative;
+  overflow: hidden;
+  padding-top: 2.5rem;
 }
 
-*::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+.huincha-top::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 14px;
+  background: repeating-linear-gradient(90deg, var(--color-slate-900) 0 1px, transparent 1px 12px) left bottom / 100% 7px
+    no-repeat, var(--color-huincha-400);
 }
 
-*::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
-  border-radius: 9999px;
-}
-
-@keyframes kardex-fade-in {
+@keyframes appear {
   from {
     opacity: 0;
     transform: translateY(6px);
   }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes kardex-slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(24px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .animate-fade-in {
-  animation: kardex-fade-in 0.25s ease-out both;
+  animation: appear 0.2s ease-out both;
 }
 
-.animate-slide-in {
-  animation: kardex-slide-in 0.25s ease-out both;
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in {
+    animation: none;
+  }
 }
 
 @media print {

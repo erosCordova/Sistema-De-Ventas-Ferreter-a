@@ -124,8 +124,8 @@ export default function CajaPage() {
           tone="indigo"
         />
         <Card className="p-4">
-          <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500">Por método</p>
-          <ul className="mt-2 space-y-1 text-[11px]">
+          <p className="text-xs font-medium text-slate-500">Por método</p>
+          <ul className="mt-2 space-y-1 text-xs">
             {(summary.data?.byMethod ?? []).map((row) => (
               <li key={row.method} className="flex justify-between gap-2">
                 <span className="text-slate-500">{METHOD_LABELS[row.method] ?? row.method}</span>
@@ -181,7 +181,7 @@ export default function CajaPage() {
               <TBody>
                 {movements.data?.map((movement) => (
                   <TR key={movement.id}>
-                    <TD className="whitespace-nowrap text-[11px] text-slate-500">
+                    <TD className="whitespace-nowrap text-xs text-slate-500">
                       {dateTime(movement.createdAt)}
                     </TD>
                     <TD className="max-w-[320px] truncate text-xs text-slate-800">{movement.concept}</TD>

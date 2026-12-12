@@ -251,7 +251,7 @@ export default function ProductosPage() {
                   <TR key={product.id}>
                     <TD>
                       <p className="text-xs font-medium text-slate-800">{product.name}</p>
-                      <p className="font-mono text-[10px] text-slate-400">
+                      <p className="font-mono text-xs text-slate-400">
                         {product.sku} · {product.unit}
                         {product.active ? "" : " · inactivo"}
                       </p>
@@ -269,7 +269,7 @@ export default function ProductosPage() {
                       >
                         {integer(product.stock)}
                       </Badge>
-                      <p className="mt-0.5 text-[10px] text-slate-400">mín. {product.minStock}</p>
+                      <p className="mt-0.5 text-xs text-slate-400">mín. {product.minStock}</p>
                     </TD>
                     <TD className="text-right text-xs text-slate-600">{money(product.cost)}</TD>
                     <TD className="text-right text-xs font-medium text-slate-900">{money(product.price)}</TD>
@@ -279,7 +279,7 @@ export default function ProductosPage() {
                       <div className="flex items-center justify-end gap-1">
                         <Link
                           href={`/kardex?product=${product.id}`}
-                          className="rounded-md px-2 py-1 text-[11px] font-medium text-indigo-600 hover:bg-indigo-50"
+                          className="rounded-md px-2 py-1 text-xs font-medium text-acero-700 hover:bg-acero-50"
                         >
                           Kardex
                         </Link>
@@ -292,7 +292,7 @@ export default function ProductosPage() {
                                 setAdjustQuantity("1");
                                 setAdjustReason("");
                               }}
-                              className="rounded-md px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100"
+                              className="rounded-md px-2 py-1 text-xs font-medium text-slate-600 hover:bg-slate-100"
                             >
                               Ajustar
                             </button>
