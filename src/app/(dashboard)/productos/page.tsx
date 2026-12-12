@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Boxes, PackagePlus, Pencil, Search, SlidersHorizontal } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useAdjustStock, useCreateProduct, useProducts, useUpdateProduct } from "@/lib/hooks";
+import { useAdjustStock, useCreateProduct, useProducts, useSuppliers, useUpdateProduct } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { integer, money, percent } from "@/lib/format";
 import { productSchema } from "@/schemas/product";
@@ -39,6 +39,7 @@ type FormState = {
   price: string;
   minStock: string;
   active: boolean;
+  supplierId: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -49,6 +50,7 @@ const EMPTY_FORM: FormState = {
   price: "",
   minStock: "0",
   active: true,
+  supplierId: "",
 };
 
 export default function ProductosPage() {
@@ -67,6 +69,7 @@ export default function ProductosPage() {
     includeInactive: canManage || undefined,
   });
 
+  const suppliers = useSuppliers();
   const createProduct = useCreateProduct();
   const updateProduct = useUpdateProduct();
   const adjustStock = useAdjustStock();
@@ -97,6 +100,7 @@ export default function ProductosPage() {
       price: String(product.price),
       minStock: String(product.minStock),
       active: product.active,
+      supplierId: product.supplierId ? String(product.supplierId) : "",
     });
     setErrors({});
     setFormOpen(true);
@@ -112,6 +116,7 @@ export default function ProductosPage() {
       price: form.price,
       minStock: form.minStock,
       active: form.active,
+      supplierId: form.supplierId ? Number(form.supplierId) : null,
     });
 
     if (!parsed.success) {
@@ -255,6 +260,11 @@ export default function ProductosPage() {
                         {product.sku} · {product.unit}
                         {product.active ? "" : " · inactivo"}
                       </p>
+                      {product.supplierId ? (
+                        <p className="text-xs text-slate-500">
+                          Proveedor: {suppliers.data?.find((item) => item.id === product.supplierId)?.name ?? "inactivo"}
+                        </p>
+                      ) : null}
                     </TD>
                     <TD className="text-xs text-slate-600">{product.category}</TD>
                     <TD className="text-right">
@@ -355,6 +365,19 @@ export default function ProductosPage() {
                   <option key={item} value={item} />
                 ))}
               </datalist>
+            </Field>
+            <Field label="Proveedor" className="sm:col-span-2" hint="Sus órdenes de compra mostrarán este producto">
+              <Select value={form.supplierId} onChange={(event) => setForm({ ...form, supplierId: event.target.value })}>
+                <option value="">Sin proveedor</option>
+                {form.supplierId && !suppliers.data?.some((item) => String(item.id) === form.supplierId) ? (
+                  <option value={form.supplierId}>Proveedor inactivo</option>
+                ) : null}
+                {(suppliers.data ?? []).map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </Select>
             </Field>
             <Field label="Stock mínimo" error={errors.minStock}>
               <Input

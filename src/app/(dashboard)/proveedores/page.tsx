@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { Mail, Pencil, Phone, Plus, Search, Warehouse } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
-import { useCreateSupplier, useSuppliers, useUpdateSupplier } from "@/lib/hooks";
+import { useCreateSupplier, useProducts, useSuppliers, useUpdateSupplier } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { supplierSchema } from "@/schemas/supplier";
+import { SupplierProducts } from "./supplier-products";
 import type { Supplier } from "@/lib/types";
 import {
   Badge,
@@ -49,6 +50,8 @@ export default function ProveedoresPage() {
   const updateSupplier = useUpdateSupplier();
 
   const [open, setOpen] = useState(false);
+  const [assigning, setAssigning] = useState<Supplier | null>(null);
+  const products = useProducts({});
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -192,14 +195,19 @@ export default function ProveedoresPage() {
                     </TD>
                     <TD className="text-right">
                       {canManage ? (
-                        <button
-                          type="button"
-                          onClick={() => openEdit(supplier)}
-                          className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
-                          aria-label="Editar"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="flex items-center justify-end gap-1">
+                          <Button size="sm" variant="outline" onClick={() => setAssigning(supplier)}>
+                            Productos ({products.data?.data.filter((item) => item.supplierId === supplier.id).length ?? 0})
+                          </Button>
+                          <button
+                            type="button"
+                            onClick={() => openEdit(supplier)}
+                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-800"
+                            aria-label="Editar"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       ) : (
                         "—"
                       )}
@@ -274,6 +282,8 @@ export default function ProveedoresPage() {
           </div>
         </form>
       </Modal>
+
+      {assigning ? <SupplierProducts supplier={assigning} onClose={() => setAssigning(null)} /> : null}
     </div>
   );
 }

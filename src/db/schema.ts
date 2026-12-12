@@ -357,6 +357,20 @@ export const productListings = pgTable("product_listings", {
   boxGrossPrice: numeric("box_gross_price", { precision: 14, scale: 4 }),
 });
 
+/** Proveedor que ofrece cada producto; las órdenes de compra solo muestran los suyos. */
+export const productSuppliers = pgTable(
+  "product_suppliers",
+  {
+    productId: integer("product_id")
+      .primaryKey()
+      .references(() => products.id, { onDelete: "cascade" }),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+  },
+  (table) => [index("product_suppliers_supplier_idx").on(table.supplierId)],
+);
+
 export const promotions = pgTable(
   "promotions",
   {
