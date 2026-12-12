@@ -407,7 +407,7 @@ export function onlineOrdersPdf(orders: AdminOrder[], group: string): PdfReport 
       {
         kind: "table",
         columns: [
-          left("Pedido", 2), left("Fecha", 2.6), left("Cliente", 3), left("Entrega", 3.4), left("Pago", 2.2),
+          left("Pedido", 2), left("Fecha", 3.2), left("Cliente", 3), left("Entrega", 3), left("Pago", 2.2),
           left("Productos", 5), left("Estado", 2), right("Total", 1.8),
         ],
         rows: orders.map((order) => [
