@@ -55,6 +55,16 @@ const ART: { match: RegExp; art: ReactNode }[] = [
       </>
     ),
   },
+  // Antes que "electr": "Herramientas eléctricas" es herramienta, no foco.
+  {
+    match: /herramient|martill|manual/,
+    art: (
+      <>
+        <path d="M34 30l9 6-24 36-9-6z" fill="#FFC400" />
+        <path d="M30 14l8-6 30 20-8 13-9-6-4 5-12-8 3-6-8-3z" fill="#C9D2DC" />
+      </>
+    ),
+  },
   {
     match: /electr|ilumin|foco|cable/,
     art: (
@@ -71,15 +81,6 @@ const ART: { match: RegExp; art: ReactNode }[] = [
         <path d="M18 26h44l-4 44H22z" fill="#C9D2DC" />
         <path d="M20 40h40l-1.5 18h-37z" fill="#FFC400" />
         <path d="M18 26c0-22 44-22 44 0" />
-      </>
-    ),
-  },
-  {
-    match: /herramient|martill|manual/,
-    art: (
-      <>
-        <path d="M34 30l9 6-24 36-9-6z" fill="#FFC400" />
-        <path d="M30 14l8-6 30 20-8 13-9-6-4 5-12-8 3-6-8-3z" fill="#C9D2DC" />
       </>
     ),
   },
