@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = "http://localhost:3100";
 const problems = [];
 let failed = 0;
 

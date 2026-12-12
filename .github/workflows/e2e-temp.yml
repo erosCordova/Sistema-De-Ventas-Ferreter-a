@@ -19,7 +19,7 @@ jobs:
       - name: Arrancar la app con base de prueba
         run: |
           PGLITE_DIR=/tmp/pg npx next dev -p 3100 > /tmp/next.log 2>&1 &
-          for i in $(seq 1 90); do curl -fs "http://127.0.0.1:3100/api/health?full=1" | grep -q '"status":"ok"' && break; sleep 2; done
+          for i in $(seq 1 90); do curl -fs "http://localhost:3100/api/health?full=1" | grep -q '"status":"ok"' && break; sleep 2; done
       - run: node e2e-temp/run.mjs
       - if: always()
         run: grep -a -i -E "error|warn|⨯" /tmp/next.log | head -40 || true
