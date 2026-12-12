@@ -233,8 +233,20 @@ await step("pantallas nuevas en celular", async () => {
     await shot(desk, name);
     const width = await desk.evaluate(() => document.documentElement.scrollWidth);
     assert(width <= 391, `${path} se desborda: ${width}px`);
+    if (path === "/clientes") {
+      const box = await desk.getByRole("button", { name: "Ver" }).first().boundingBox();
+      assert(box && box.x + box.width <= 390, `el botón Ver queda fuera: ${JSON.stringify(box)}`);
+    }
   }
   await desk.setViewportSize({ width: 1280, height: 800 });
+});
+
+await step("el menú entero se ve sin desplazar", async () => {
+  await desk.goto(`${BASE}/panel`, { timeout: 120_000 });
+  await desk.locator("aside").getByRole("link", { name: "Usuarios" }).waitFor();
+  const [content, visible] = await desk.locator("aside nav").evaluate((nav) => [nav.scrollHeight, nav.clientHeight]);
+  await shot(desk, "17-menu");
+  assert(content <= visible + 1, `el menú no cabe: ${content} > ${visible}`);
 });
 
 console.log("ERRORES DE NAVEGADOR:", JSON.stringify([...new Set(problems)].slice(0, 15)));
