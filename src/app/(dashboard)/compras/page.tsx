@@ -1,13 +1,15 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useProducts, usePurchases, useSuppliers } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
+import { ProductSearch } from "@/components/product-search";
 import { daysAgoInput, date, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Purchase } from "@/lib/types";
 import type { PurchaseOrder } from "@/lib/store-types";
@@ -34,9 +36,9 @@ import {
   cn,
 } from "@/components/ui";
 
-type Line = { key: number; productId: number | ""; quantity: number; unitCost: number };
+type Line = { productId: number; quantity: number; unitCost: number };
 
-const newLine = (): Line => ({ key: Date.now() + Math.random(), productId: "", quantity: 1, unitCost: 0 });
+const newLine = (product: Product, quantity = 1): Line => ({ productId: product.id, quantity, unitCost: product.cost });
 
 export default function ComprasPage() {
   return (
@@ -142,10 +144,9 @@ function Inventory({ products }: { products: Product[] }) {
 /** Líneas sugeridas al llegar desde «Por reponer»: hasta el doble del mínimo. */
 function suggestedLines(products: Product[], reorder: string | null): Line[] {
   const ids = new Set((reorder ?? "").split(",").map(Number));
-  const lines = products
+  return products
     .filter((item) => ids.has(item.id))
-    .map((item) => ({ ...newLine(), productId: item.id, quantity: Math.max(1, item.minStock * 2 - item.stock), unitCost: item.cost }));
-  return lines.length > 0 ? lines : [newLine()];
+    .map((item) => newLine(item, Math.max(1, item.minStock * 2 - item.stock)));
 }
 
 function NewOrder({ products, reorder }: { products: Product[]; reorder: string | null }) {
@@ -153,26 +154,56 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
   const toast = useToast();
   const queryClient = useQueryClient();
   const suppliers = useSuppliers();
-  const [supplierId, setSupplierId] = useState<number | "">("");
   const [lines, setLines] = useState<Line[]>(() => suggestedLines(products, reorder));
+  // Si lo que falta es de un solo proveedor, ya viene elegido.
+  const [supplierId, setSupplierId] = useState<number | "">(() => {
+    const ids = new Set(suggestedLines(products, reorder).map((line) => products.find((item) => item.id === line.productId)?.supplierId));
+    const [only] = ids;
+    return ids.size === 1 && only ? only : "";
+  });
+  const [removed, setRemoved] = useState(0);
   const [receiving, setReceiving] = useState<number | null>(null);
   const canBuy = can("admin", "almacenero");
 
+  const offered = supplierId ? products.filter((item) => item.supplierId === supplierId) : [];
+
+  /** Al cambiar de proveedor salen de la orden los productos que no ofrece. */
+  function chooseSupplier(next: number | "") {
+    setSupplierId(next);
+    if (!next) return setRemoved(0);
+    const kept = lines.filter((line) => products.find((item) => item.id === line.productId)?.supplierId === next);
+    setRemoved(lines.length - kept.length);
+    setLines(kept);
+  }
+
   const items = lines
-    .filter((line) => line.productId !== "" && line.quantity > 0)
-    .map((line) => ({ productId: Number(line.productId), quantity: line.quantity, unitCost: line.unitCost }));
+    .filter((line) => line.quantity > 0)
+    .map((line) => ({ productId: line.productId, quantity: line.quantity, unitCost: line.unitCost }));
   const totals = computeTotals(items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0));
   const ready = Boolean(supplierId) && items.length > 0;
 
-  function updateLine(key: number, patch: Partial<Line>) {
-    setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
+  function updateLine(productId: number, patch: Partial<Line>) {
+    setLines((current) => current.map((line) => (line.productId === productId ? { ...line, ...patch } : line)));
+  }
+
+  /** Agrega el producto (una sola vez) y deja el cursor en su cantidad. */
+  function addProduct(product: Product) {
+    setRemoved(0);
+    setLines((current) => (current.some((line) => line.productId === product.id) ? current : [...current, newLine(product)]));
+    requestAnimationFrame(() => {
+      const field = document.getElementById(`cantidad-${product.id}`);
+      if (field instanceof HTMLInputElement) {
+        field.focus();
+        field.select();
+      }
+    });
   }
 
   const save = useMutation({
     mutationFn: () => api.post<{ id: number; number: string }>("/api/purchase-orders", { supplierId, items }),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
-      setLines([newLine()]);
+      setLines([]);
     },
     onError: (error) => toast.error("No se pudo guardar la orden", error.message),
   });
@@ -192,7 +223,7 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
       <CardHeader title="Nueva orden de compra" />
       <div className="space-y-4 p-5">
         <Field label="Proveedor">
-          <Select value={supplierId} onChange={(event) => setSupplierId(event.target.value ? Number(event.target.value) : "")} disabled={!canBuy}>
+          <Select value={supplierId} onChange={(event) => chooseSupplier(event.target.value ? Number(event.target.value) : "")} disabled={!canBuy}>
             <option value="">Selecciona un proveedor</option>
             {(suppliers.data ?? [])
               .filter((supplier) => supplier.active)
@@ -204,58 +235,80 @@ function NewOrder({ products, reorder }: { products: Product[]; reorder: string 
           </Select>
         </Field>
 
-        <ul className="space-y-3">
-          {lines.map((line, index) => (
-            <li key={line.key} className="grid grid-cols-[1fr_1fr_1fr_2.75rem] items-end gap-2 border-b border-slate-200 pb-3">
-              <Field label="Producto" className="col-span-4">
-                <Select
-                  value={line.productId}
-                  disabled={!canBuy}
-                  onChange={(event) => {
-                    const productId = event.target.value ? Number(event.target.value) : "";
-                    const found = products.find((item) => item.id === productId);
-                    updateLine(line.key, { productId, unitCost: found ? found.cost : 0 });
-                  }}
-                >
-                  <option value="">Selecciona un producto</option>
-                  {products.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name} ({item.sku})
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field label="Cantidad">
-                <Input type="number" min={1} value={line.quantity} disabled={!canBuy} onChange={(event) => updateLine(line.key, { quantity: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} />
-              </Field>
-              <Field label="Costo unitario">
-                <Input type="number" min={0} step="0.01" value={line.unitCost} disabled={!canBuy} onChange={(event) => updateLine(line.key, { unitCost: Math.max(0, Number(event.target.value) || 0) })} />
-              </Field>
-              <div>
-                <p className="text-sm font-medium text-slate-700">Importe</p>
-                <p className="flex h-11 items-center font-display text-lg font-bold">{money(line.quantity * line.unitCost)}</p>
-              </div>
-              <button
-                type="button"
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-30"
-                aria-label={`Quitar línea ${index + 1}`}
-                disabled={!canBuy || lines.length === 1}
-                onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
-              >
-                <Trash2 className="h-5 w-5" />
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ProductSearch
+          id="buscar-producto"
+          label="Agregar producto"
+          products={offered}
+          addedIds={new Set(lines.map((line) => line.productId))}
+          disabled={!canBuy || offered.length === 0}
+          placeholder={supplierId ? undefined : "Primero elige un proveedor"}
+          onPick={addProduct}
+        />
 
-        <button
-          type="button"
-          disabled={!canBuy}
-          onClick={() => setLines((current) => [...current, newLine()])}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-[1.5px] border-dashed border-acero-700 font-semibold text-acero-700 hover:bg-acero-50 disabled:opacity-50"
-        >
-          <Plus className="h-4 w-4" /> Agregar producto
-        </button>
+        {supplierId && offered.length === 0 ? (
+          <p className="rounded-lg bg-huincha-100 p-3 text-sm text-amber-900">
+            Este proveedor todavía no tiene productos.{" "}
+            <Link href="/proveedores" className="font-semibold underline">
+              Asígnalos en Proveedores
+            </Link>
+            .
+          </p>
+        ) : null}
+        {removed > 0 ? (
+          <p role="status" className="text-sm text-amber-900">
+            Se quitaron de la orden {removed === 1 ? "1 producto" : `${removed} productos`} que este proveedor no ofrece.
+          </p>
+        ) : null}
+
+        {lines.length === 0 ? (
+          <p className="rounded-lg border-[1.5px] border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
+            {supplierId ? "Busca un producto y pulsa Enter para agregarlo a la orden." : "Elige un proveedor para ver sus productos."}
+          </p>
+        ) : (
+          <ul className="space-y-3">
+            {lines.map((line) => {
+              const product = products.find((item) => item.id === line.productId);
+              return (
+                <li key={line.productId} className="grid grid-cols-[1fr_1fr_1fr_2.75rem] items-end gap-2 border-b border-slate-200 pb-3">
+                  <p className="col-span-4 text-sm font-semibold text-slate-900">
+                    {product?.name} <span className="font-normal text-slate-500">({product?.sku})</span>
+                  </p>
+                  <Field label="Cantidad">
+                    <Input
+                      id={`cantidad-${line.productId}`}
+                      type="number"
+                      min={1}
+                      value={line.quantity}
+                      disabled={!canBuy}
+                      onChange={(event) => updateLine(line.productId, { quantity: Math.max(0, Math.floor(Number(event.target.value) || 0)) })}
+                      onKeyDown={(event) => {
+                        if (event.key !== "Enter") return;
+                        event.preventDefault();
+                        document.getElementById("buscar-producto")?.focus();
+                      }}
+                    />
+                  </Field>
+                  <Field label="Costo unitario">
+                    <Input type="number" min={0} step="0.01" value={line.unitCost} disabled={!canBuy} onChange={(event) => updateLine(line.productId, { unitCost: Math.max(0, Number(event.target.value) || 0) })} />
+                  </Field>
+                  <div>
+                    <p className="text-sm font-medium text-slate-700">Importe</p>
+                    <p className="flex h-11 items-center font-display text-lg font-bold">{money(line.quantity * line.unitCost)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    className="flex h-11 w-11 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-30"
+                    aria-label={`Quitar ${product?.name ?? "producto"}`}
+                    disabled={!canBuy}
+                    onClick={() => setLines((current) => current.filter((item) => item.productId !== line.productId))}
+                  >
+                    <Trash2 className="h-5 w-5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         <div className="flex items-end justify-between gap-3">
           <p className="text-sm text-slate-500">

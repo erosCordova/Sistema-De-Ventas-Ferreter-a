@@ -1,6 +1,6 @@
 // ARCHIVO GENERADO por scripts/build-ddl.mjs — no editar a mano.
-// Origen: 0000_early_glorian.sql, 0001_tienda_online.sql
-export const DDL_VERSION = "10820e9d3129b51b";
+// Origen: 0000_early_glorian.sql, 0001_tienda_online.sql, 0002_proveedor_por_producto.sql
+export const DDL_VERSION = "50167063053217a9";
 
 export const DDL_STATEMENTS: string[] = [
   "CREATE TYPE \"public\".\"cash_kind\" AS ENUM('ingreso', 'egreso');",
@@ -76,5 +76,9 @@ export const DDL_STATEMENTS: string[] = [
   "CREATE INDEX \"online_order_items_order_idx\" ON \"online_order_items\" USING btree (\"order_id\");",
   "CREATE INDEX \"purchase_orders_status_idx\" ON \"purchase_orders\" USING btree (\"status\");",
   "CREATE INDEX \"purchase_order_items_order_idx\" ON \"purchase_order_items\" USING btree (\"order_id\");",
-  "CREATE UNIQUE INDEX \"complaints_token_unique\" ON \"complaints\" USING btree (\"token\");"
+  "CREATE UNIQUE INDEX \"complaints_token_unique\" ON \"complaints\" USING btree (\"token\");",
+  "CREATE TABLE \"product_suppliers\" (\n\t\"product_id\" integer PRIMARY KEY NOT NULL,\n\t\"supplier_id\" integer NOT NULL\n);",
+  "ALTER TABLE \"product_suppliers\" ADD CONSTRAINT \"product_suppliers_product_id_products_id_fk\" FOREIGN KEY (\"product_id\") REFERENCES \"public\".\"products\"(\"id\") ON DELETE cascade ON UPDATE no action;",
+  "ALTER TABLE \"product_suppliers\" ADD CONSTRAINT \"product_suppliers_supplier_id_suppliers_id_fk\" FOREIGN KEY (\"supplier_id\") REFERENCES \"public\".\"suppliers\"(\"id\") ON DELETE no action ON UPDATE no action;",
+  "CREATE INDEX \"product_suppliers_supplier_idx\" ON \"product_suppliers\" USING btree (\"supplier_id\");"
 ];

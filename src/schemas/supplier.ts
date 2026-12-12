@@ -15,5 +15,9 @@ export const supplierSchema = z.object({
 
 export const supplierUpdateSchema = supplierSchema.partial();
 
+export const supplierProductsSchema = z.object({
+  productIds: z.array(z.number().int().positive()).max(5000),
+});
+
 export type SupplierInput = z.infer<typeof supplierSchema>;
 export type SupplierUpdateInput = z.infer<typeof supplierUpdateSchema>;

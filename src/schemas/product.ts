@@ -13,6 +13,8 @@ export const productSchema = z.object({
   price: z.coerce.number().min(0, "El precio no puede ser negativo").max(10_000_000),
   minStock: z.coerce.number().int().min(0).max(1_000_000).default(0),
   active: z.boolean().optional().default(true),
+  /** `null` quita el proveedor; si no llega, no se toca. */
+  supplierId: z.number().int().positive().nullable().optional(),
 });
 
 export const productUpdateSchema = productSchema.partial().extend({
