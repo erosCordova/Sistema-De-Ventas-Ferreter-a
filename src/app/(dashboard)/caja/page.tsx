@@ -110,6 +110,8 @@ export default function CajaPage() {
                     `/api/cash${buildQuery({ from, to, method: method || undefined, kind: kind || undefined, limit: 5000 })}`,
                   ),
                   summary.data!,
+                  from,
+                  to,
                   [kind ? `Solo ${kind}s` : "", method ? `Método: ${METHOD_LABELS[method] ?? method}` : ""].filter(Boolean),
                 )
               }
