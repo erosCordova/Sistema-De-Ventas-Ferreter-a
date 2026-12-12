@@ -151,19 +151,19 @@ function ReportBody({ report }: { report: Report }) {
               <TH>Producto</TH>
               <TH className="text-right">Unidades</TH>
               <TH className="text-right">Vendido</TH>
-              <TH className="text-right">Ganancia</TH>
+              <TH className="hidden text-right sm:table-cell">Ganancia</TH>
             </TR>
           </THead>
           <TBody>
             {report.topProducts.map((product) => (
               <TR key={product.productId}>
-                <TD className="min-w-56">
+                <TD className="sm:min-w-56">
                   <p>{product.name}</p>
                   <p className="text-xs text-slate-500">{product.sku}</p>
                 </TD>
                 <TD className="text-right">{integer(product.units)}</TD>
                 <TD className="whitespace-nowrap text-right font-semibold">{money(product.total)}</TD>
-                <TD className="whitespace-nowrap text-right">{money(product.profit)}</TD>
+                <TD className="hidden whitespace-nowrap text-right sm:table-cell">{money(product.profit)}</TD>
               </TR>
             ))}
           </TBody>
