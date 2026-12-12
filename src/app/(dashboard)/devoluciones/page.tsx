@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, RotateCcw } from "lucide-react";
+import { api } from "@/lib/api";
 import { useCreateReturn, usePurchases, useReturns, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
@@ -27,6 +28,8 @@ import {
   Table,
   Tabs,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { returnsPdf } from "@/lib/report-pdfs";
 
 type Draft = { productId: number; name: string; sku: string; max: number; quantity: number };
 
@@ -268,7 +271,17 @@ export default function DevolucionesPage() {
         </Card>
       ) : (
         <Card>
-          <CardHeader title="Historial de devoluciones" description="Reversas registradas con su traza" />
+          <CardHeader
+            title="Historial de devoluciones"
+            description="Reversas registradas con su traza"
+            actions={
+              <PdfButton
+                filename="devoluciones.pdf"
+                disabled={(returnsQuery.data?.length ?? 0) === 0}
+                build={async () => returnsPdf(await api.get<BusinessReturn[]>("/api/returns?limit=5000"))}
+              />
+            }
+          />
           <CardBody className="px-0 py-0">
             {returnsQuery.isLoading ? (
               <Spinner label="Cargando devoluciones…" />

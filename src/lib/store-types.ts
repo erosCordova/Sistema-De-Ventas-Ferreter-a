@@ -167,9 +167,17 @@ export type PurchaseOrder = {
   number: string;
   supplierId: number;
   supplierName: string;
-  status: "pendiente" | "recibida" | "anulada";
+  status: "pendiente" | "parcial" | "recibida" | "anulada";
   total: number;
   createdAt: string;
   receivedAt: string | null;
-  items: { productId: number; sku: string; name: string; unit: string; quantity: number; unitCost: number }[];
+  items: {
+    productId: number;
+    sku: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    receivedQuantity: number;
+    unitCost: number;
+  }[];
 };

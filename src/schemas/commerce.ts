@@ -33,11 +33,25 @@ export const purchaseOrderSchema = z.object({
 
 export const purchaseOrderActionSchema = z.discriminatedUnion("action", [
   z.object({
-    action: z.literal("recibir"),
+    // Se llama distinto a la antigua «recibir» para que un servidor sin actualizar
+    // rechace el pedido en vez de sumar toda la orden.
+    action: z.literal("recepcionar"),
+    /** Lo que llegó ahora, por producto. Lo que no se marca no suma. */
+    items: z
+      .array(
+        z.object({
+          productId: z.coerce.number().int().positive(),
+          quantity: z.coerce.number().int().min(0, "La cantidad no puede ser negativa").max(100_000),
+        }),
+      )
+      .min(1, "Marca lo que llegó"),
+    /** true: lo que falta ya no va a llegar y la orden se cierra. */
+    closeRest: z.boolean().default(false),
     documentType: z.enum(["Factura", "Boleta", "Guía", "Otro"]).default("Factura"),
     documentNumber: z.string().trim().max(30).default(""),
     method: z.enum(["efectivo", "tarjeta", "yape", "transferencia"]).default("efectivo"),
   }),
+  z.object({ action: z.literal("cerrar") }),
   z.object({ action: z.literal("anular") }),
 ]);
 

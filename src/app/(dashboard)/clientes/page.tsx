@@ -9,6 +9,8 @@ import type { Customer, CustomerList } from "@/lib/types";
 import { mailtoLink, whatsappLink } from "@/core/store";
 import { normalizeName } from "@/core/customers";
 import { Badge, Button, Card, EmptyState, Input, Modal, PageHeader, Spinner, TBody, TD, TH, THead, TR, Table } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { customersPdf } from "@/lib/report-pdfs";
 
 export default function CustomersPage() {
   const [search, setSearch] = useState("");
@@ -27,7 +29,11 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Clientes" description="Se arman solos con tus ventas en caja y los pedidos de la tienda." />
+      <PageHeader
+        title="Clientes"
+        description="Se arman solos con tus ventas en caja y los pedidos de la tienda."
+        actions={<PdfButton filename="clientes.pdf" disabled={rows.length === 0} build={() => customersPdf(rows, search.trim())} />}
+      />
 
       <label className="relative block max-w-md">
         <span className="sr-only">Buscar cliente</span>

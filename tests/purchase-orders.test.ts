@@ -56,14 +56,59 @@ describe("órdenes de compra", () => {
     expect(order.number).toBe("OC-000001");
     expect((await getProduct(productId)).stock).toBe(0);
 
-    const receive = purchaseOrderActionSchema.parse({ action: "recibir" });
+    const receive = purchaseOrderActionSchema.parse({ action: "recepcionar", items: [{ productId, quantity: 10 }] });
     await updatePurchaseOrder(order.id, receive, admin);
     expect(await getProduct(productId)).toMatchObject({ stock: 10, cost: 20 });
     await expect(updatePurchaseOrder(order.id, receive, admin)).rejects.toThrow(/ya está recibida/);
 
     const [listed] = await listPurchaseOrders();
     expect(listed).toMatchObject({ status: "recibida", total: 236 });
-    expect(listed.items).toHaveLength(1);
+    expect(listed.items).toEqual([expect.objectContaining({ quantity: 10, receivedQuantity: 10 })]);
+  });
+
+  it("suma solo lo que llegó y deja pendiente lo demás", async () => {
+    const second = (await createProduct({ sku: "FIE-001", name: "Fierro", category: "Fierro", unit: "VAR", price: 40, minStock: 0, active: true, supplierId })).id;
+    const before = (await getProduct(productId)).stock;
+    const order = await createPurchaseOrder(
+      purchaseOrderSchema.parse({ supplierId, items: [{ productId, quantity: 10, unitCost: 20 }, { productId: second, quantity: 5, unitCost: 30 }] }),
+      admin,
+    );
+    const receive = (items: { productId: number; quantity: number }[], closeRest = false) =>
+      updatePurchaseOrder(order.id, purchaseOrderActionSchema.parse({ action: "recepcionar", items, closeRest }), admin);
+    const listed = async () => (await listPurchaseOrders()).find((item) => item.id === order.id)!;
+
+    await expect(receive([{ productId, quantity: 0 }])).rejects.toThrow("Marca al menos");
+    await expect(receive([{ productId, quantity: 11 }])).rejects.toThrow("más de lo que falta");
+    await expect(receive([{ productId, quantity: 1 }, { productId: 999_999, quantity: 1 }])).rejects.toThrow("más de lo que falta");
+    // Nada de lo anterior dejó rastro.
+    expect((await getProduct(productId)).stock).toBe(before);
+    expect((await listed()).items.map((item) => item.receivedQuantity)).toEqual([0, 0]);
+
+    await receive([{ productId, quantity: 4 }]);
+    expect((await getProduct(productId)).stock).toBe(before + 4);
+    expect((await getProduct(second)).stock).toBe(0);
+    expect((await listed()).status).toBe("parcial");
+    await expect(updatePurchaseOrder(order.id, purchaseOrderActionSchema.parse({ action: "anular" }), admin)).rejects.toThrow("ciérrala");
+
+    await receive([{ productId, quantity: 6 }, { productId: second, quantity: 2 }]);
+    expect((await listed()).status).toBe("parcial");
+    expect((await getProduct(second)).stock).toBe(2);
+
+    await updatePurchaseOrder(order.id, purchaseOrderActionSchema.parse({ action: "cerrar" }), admin);
+    expect(await listed()).toMatchObject({ status: "recibida" });
+    expect((await listed()).items.map((item) => item.receivedQuantity)).toEqual([10, 2]);
+    expect((await getProduct(second)).stock).toBe(2);
+    await expect(receive([{ productId: second, quantity: 1 }])).rejects.toThrow(/ya está recibida/);
+  });
+
+  it("puede cerrar la orden al recibir si lo demás no va a llegar", async () => {
+    const order = await createPurchaseOrder(purchaseOrderSchema.parse({ supplierId, items: [{ productId, quantity: 8, unitCost: 20 }] }), admin);
+    await expect(updatePurchaseOrder(order.id, purchaseOrderActionSchema.parse({ action: "cerrar" }), admin)).rejects.toThrow("anúlala");
+    const action = purchaseOrderActionSchema.parse({ action: "recepcionar", items: [{ productId, quantity: 3 }], closeRest: true });
+    await updatePurchaseOrder(order.id, action, admin);
+    const listed = (await listPurchaseOrders()).find((item) => item.id === order.id)!;
+    expect(listed).toMatchObject({ status: "recibida" });
+    expect(listed.items[0].receivedQuantity).toBe(3);
   });
 });
 

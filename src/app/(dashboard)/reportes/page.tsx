@@ -7,6 +7,8 @@ import { downloadCsv } from "@/lib/csv";
 import { METHOD_LABELS, date, daysAgoInput, integer, money, todayInput } from "@/lib/format";
 import type { Report } from "@/lib/types";
 import { Button, Card, CardBody, CardHeader, EmptyState, Field, Input, PageHeader, Spinner, TBody, TD, TH, THead, TR, Table, cn } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { salesReportPdf } from "@/lib/report-pdfs";
 
 const PRESETS = [
   { label: "Hoy", from: () => todayInput() },
@@ -31,9 +33,17 @@ export default function ReportsPage() {
         title="Reportes"
         description="Cuánto vendiste, cómo te pagaron y qué sale más."
         actions={
-          <Button variant="outline" disabled={!report || report.sales.length === 0} onClick={() => report && exportSales(report)}>
-            Descargar ventas (CSV)
-          </Button>
+          <>
+            <Button variant="ghost" disabled={!report || report.sales.length === 0} onClick={() => report && exportSales(report)}>
+              Descargar para Excel
+            </Button>
+            <PdfButton
+              variant="secondary"
+              filename={`reporte-de-ventas_${from}_a_${to}.pdf`}
+              disabled={!report || query.isPlaceholderData}
+              build={() => salesReportPdf(report!)}
+            />
+          </>
         }
       />
 
