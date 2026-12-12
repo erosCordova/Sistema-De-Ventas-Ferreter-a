@@ -39,8 +39,8 @@ export async function getDashboard(): Promise<DashboardDto> {
 
   const [todaySales] = await db
     .select({
-      count: sql<number>`count(distinct ${sales.id})::int`,
-      total: sql<string>`coalesce(sum(distinct ${sales.total}), 0)`,
+      count: sql<number>`count(*)::int`,
+      total: sql<string>`coalesce(sum(${sales.total}), 0)`,
     })
     .from(sales)
     .where(
