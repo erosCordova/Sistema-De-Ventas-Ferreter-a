@@ -107,6 +107,23 @@ export type PublicOrder = {
   store: { storeName: string; whatsapp: string; pickupAddress: string };
 };
 
+export type PublicReceipt = {
+  number: string;
+  createdAt: string;
+  customerName: string;
+  customerDoc: string | null;
+  method: string;
+  status: "completada" | "anulada";
+  lines: { name: string; unit: string; quantity: number; amount: number }[];
+  subtotal: number;
+  igv: number;
+  total: number;
+  deliveryFee: number;
+  orderNumber: string | null;
+  refunded: number;
+  store: { storeName: string; businessName: string; ruc: string; businessAddress: string; whatsapp: string };
+};
+
 export type AdminOrder = Omit<PublicOrder, "store"> & {
   id: number;
   token: string;

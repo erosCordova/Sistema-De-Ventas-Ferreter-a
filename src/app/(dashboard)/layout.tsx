@@ -7,7 +7,9 @@ import { useQuery } from "@tanstack/react-query";
 import {
   ArrowLeftRight,
   Boxes,
+  ChartColumn,
   ClipboardList,
+  Contact,
   ExternalLink,
   LayoutDashboard,
   LogOut,
@@ -34,6 +36,8 @@ const NAV = [
   { href: "/panel", label: "Resumen", icon: LayoutDashboard, roles: ALL },
   { href: "/pedidos", label: "Pedidos", icon: PackageCheck, roles: ALL },
   { href: "/ventas", label: "Caja", icon: ShoppingCart, roles: ALL },
+  { href: "/clientes", label: "Clientes", icon: Contact, roles: ["admin", "vendedor"] },
+  { href: "/reportes", label: "Reportes", icon: ChartColumn, roles: ["admin"] },
   { href: "/productos", label: "Productos", icon: Boxes, roles: ALL },
   { href: "/compras", label: "Inventario y compras", icon: ClipboardList, roles: ALL },
   { href: "/proveedores", label: "Proveedores", icon: Truck, roles: ALL },
@@ -109,7 +113,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => setMobileOpen(false)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-base transition-colors",
+                "flex min-h-11 items-center gap-3 rounded-lg px-3 text-base transition-colors lg:min-h-9 lg:text-[0.95rem]",
                 active ? "bg-huincha-400 font-semibold text-slate-900" : "text-acero-100 hover:bg-acero-600",
               )}
             >
@@ -126,24 +130,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <p className="truncate font-semibold">{user.name}</p>
           <p className="truncate text-sm text-acero-200">{ROLE_LABELS[user.role]}</p>
         </div>
-        <a
-          href="/tienda"
-          target="_blank"
-          rel="noreferrer"
-          className="flex min-h-10 items-center gap-3 rounded-lg px-3 text-sm text-acero-100 hover:bg-acero-600"
-        >
-          <ExternalLink className="h-4 w-4" /> Ver la tienda
-        </a>
-        <button
-          type="button"
-          onClick={() => {
-            logout();
-            router.replace("/login");
-          }}
-          className="flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-sm text-acero-100 hover:bg-acero-600"
-        >
-          <LogOut className="h-4 w-4" /> Salir
-        </button>
+        <div className="flex gap-1">
+          <a
+            href="/tienda"
+            target="_blank"
+            rel="noreferrer"
+            className="flex min-h-10 flex-1 items-center gap-2 rounded-lg px-3 text-sm text-acero-100 hover:bg-acero-600"
+          >
+            <ExternalLink className="h-4 w-4" /> Ver la tienda
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              logout();
+              router.replace("/login");
+            }}
+            className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-acero-100 hover:bg-acero-600"
+          >
+            <LogOut className="h-4 w-4" /> Salir
+          </button>
+        </div>
       </div>
     </div>
   );
