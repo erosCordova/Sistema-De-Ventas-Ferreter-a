@@ -32,6 +32,11 @@ const settings = {
   freeDeliveryFrom: 150,
   deliveryArea: "",
   pickupAddress: "",
+  about: "",
+  openingHours: "",
+  businessName: "",
+  ruc: "",
+  businessAddress: "",
 };
 
 const order = (extra: Record<string, unknown> = {}) =>

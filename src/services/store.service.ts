@@ -36,6 +36,11 @@ const DEFAULT_SETTINGS: StoreSettings = {
   freeDeliveryFrom: 150,
   deliveryArea: "",
   pickupAddress: "",
+  about: "",
+  openingHours: "",
+  businessName: "",
+  ruc: "",
+  businessAddress: "",
 };
 
 export async function getSettings(executor?: Executor): Promise<StoreSettings> {
@@ -56,6 +61,11 @@ export async function getSettings(executor?: Executor): Promise<StoreSettings> {
     freeDeliveryFrom: toNumber(row.freeDeliveryFrom),
     deliveryArea: row.deliveryArea,
     pickupAddress: row.pickupAddress,
+    about: row.about,
+    openingHours: row.openingHours,
+    businessName: row.businessName,
+    ruc: row.ruc,
+    businessAddress: row.businessAddress,
   };
 }
 

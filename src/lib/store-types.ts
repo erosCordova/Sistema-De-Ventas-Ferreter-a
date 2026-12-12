@@ -15,6 +15,32 @@ export type StoreSettings = {
   freeDeliveryFrom: number;
   deliveryArea: string;
   pickupAddress: string;
+  about: string;
+  openingHours: string;
+  businessName: string;
+  ruc: string;
+  businessAddress: string;
+};
+
+export type Complaint = {
+  id: number;
+  number: string;
+  kind: "reclamo" | "queja";
+  name: string;
+  doc: string;
+  address: string;
+  phone: string;
+  email: string;
+  guardian: string | null;
+  itemType: "producto" | "servicio";
+  itemDescription: string;
+  amount: number | null;
+  detail: string;
+  request: string;
+  status: "pendiente" | "respondido";
+  response: string | null;
+  respondedAt: string | null;
+  createdAt: string;
 };
 
 export type CatalogueProduct = {
@@ -110,4 +136,16 @@ export type Promotion = {
   phone: string | null;
   active: boolean;
   expiresAt: string | null;
+};
+
+export type PurchaseOrder = {
+  id: number;
+  number: string;
+  supplierId: number;
+  supplierName: string;
+  status: "pendiente" | "recibida" | "anulada";
+  total: number;
+  createdAt: string;
+  receivedAt: string | null;
+  items: { productId: number; sku: string; name: string; unit: string; quantity: number; unitCost: number }[];
 };

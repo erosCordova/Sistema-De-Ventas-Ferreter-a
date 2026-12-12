@@ -83,6 +83,11 @@ export const orderActionSchema = z.object({
 });
 
 export const storeSettingsSchema = z.object({
+  about: text(600).default(""),
+  openingHours: text(120).default(""),
+  businessName: text(120).default(""),
+  ruc: z.union([z.literal(""), z.string().trim().regex(/^\d{11}$/, "El RUC tiene 11 dígitos")]).default(""),
+  businessAddress: text(200).default(""),
   enabled: z.boolean(),
   storeName: text(60).min(2, "Escribe el nombre de la tienda"),
   whatsapp: optionalPhone,
@@ -116,6 +121,27 @@ export const promotionSchema = z.object({
 export const promotionUpdateSchema = z.object({ active: z.boolean() });
 
 export type OrderCreateInput = z.infer<typeof orderCreateSchema>;
+export const complaintSchema = z.object({
+  kind: z.enum(["reclamo", "queja"]),
+  name: text(120).min(3, "Escribe tu nombre completo"),
+  doc: z.string().trim().regex(/^[A-Za-z0-9]{8,12}$/, "Escribe tu DNI o carné de extranjería"),
+  address: text(200).min(5, "Escribe tu domicilio"),
+  phone,
+  email: z.email("Correo no válido").max(160),
+  guardian: text(120).default(""),
+  itemType: z.enum(["producto", "servicio"]),
+  itemDescription: text(200).min(3, "Indica el producto o servicio"),
+  amount: z.coerce.number().min(0).max(1_000_000).optional(),
+  detail: text(1500).min(10, "Cuéntanos qué pasó"),
+  request: text(800).min(5, "Indica qué solución pides"),
+  acceptPrivacy: z.literal(true, { error: "Debes aceptar el uso de tus datos" }),
+});
+
+export const complaintReplySchema = z.object({
+  response: text(1500).min(10, "Escribe la respuesta"),
+});
+
+export type ComplaintInput = z.infer<typeof complaintSchema>;
 export type OrderActionInput = z.infer<typeof orderActionSchema>;
 export type StoreSettingsInput = z.infer<typeof storeSettingsSchema>;
 export type ListingInput = z.infer<typeof listingSchema>;

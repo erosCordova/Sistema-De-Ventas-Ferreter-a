@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink, Mail, MessageCircle, PackageCheck } from "lucide-react";
 import { api } from "@/lib/api";
@@ -59,7 +60,16 @@ function actionLabel(action: OrderAction, order: AdminOrder): string {
 }
 
 export default function OrdersPage() {
-  const [group, setGroup] = useState<Group>("nuevos");
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Orders />
+    </Suspense>
+  );
+}
+
+function Orders() {
+  const initial = useSearchParams().get("grupo");
+  const [group, setGroup] = useState<Group>(initial && initial in GROUPS ? (initial as Group) : "nuevos");
   const [openId, setOpenId] = useState<number | null>(null);
   const query = useQuery({
     queryKey: ["orders", group],
@@ -76,7 +86,7 @@ export default function OrdersPage() {
         description="Revisa el pago, prepara y entrega. La venta, el Kardex y la caja se registran solos."
         actions={
           <>
-            <a href="/tienda" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700 hover:underline">
+            <a href="/tienda" target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-acero-700 underline">
               <ExternalLink className="h-3.5 w-3.5" /> Ver tienda
             </a>
             <Tabs
@@ -109,22 +119,22 @@ export default function OrdersPage() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {orders.map((order) => (
-            <Card key={order.id} className="space-y-2 p-4">
+            <Card key={order.id} className="flex flex-col gap-2 p-5">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-xs font-semibold text-slate-900">{order.number}</p>
+                <p className="font-display text-xl font-bold">{order.number}</p>
                 <Badge tone={TONES[order.status]}>{statusLabel(order.status, order.deliveryType)}</Badge>
               </div>
-              <p className="text-sm font-medium text-slate-900">{order.customerName}</p>
-              <p className="text-xs text-slate-500">
+              <p className="font-semibold">{order.customerName}</p>
+              <p className="text-sm text-slate-500">
                 {dateTime(order.createdAt)}
                 <br />
                 {order.deliveryType === "delivery" ? order.address : "Recoge en tienda"}
               </p>
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-slate-600">{PAYMENT_LABELS[order.paymentMethod]}</p>
-                <p className="text-base font-semibold text-slate-900">{money(order.total)}</p>
+                <p className="text-sm text-slate-600">{PAYMENT_LABELS[order.paymentMethod]}</p>
+                <p className="font-display text-2xl font-bold">{money(order.total)}</p>
               </div>
-              <Button className="w-full" variant="outline" onClick={() => setOpenId(order.id)}>
+              <Button className="mt-auto w-full" variant="outline" onClick={() => setOpenId(order.id)}>
                 Revisar pedido
               </Button>
             </Card>
@@ -202,7 +212,7 @@ function OrderDialog({ order, onClose }: { order: AdminOrder; onClose: () => voi
       }
     >
       <div className="space-y-4 text-sm">
-        <div className="grid gap-3 rounded-lg bg-slate-50 p-3 text-xs sm:grid-cols-2">
+        <div className="grid gap-3 rounded-lg bg-slate-100 p-3 sm:grid-cols-2">
           <div>
             <p className="font-medium text-slate-900">{order.customerName}</p>
             <p>Celular {order.customerPhone}</p>
@@ -222,7 +232,7 @@ function OrderDialog({ order, onClose }: { order: AdminOrder; onClose: () => voi
           </div>
         </div>
 
-        <ul className="divide-y divide-slate-100 text-xs">
+        <ul className="divide-y divide-slate-200">
           {order.items.map((item) => (
             <li key={item.productId} className="flex justify-between gap-3 py-2">
               <span>{item.quantity} × {item.name}</span>
@@ -292,7 +302,7 @@ function OrderDialog({ order, onClose }: { order: AdminOrder; onClose: () => voi
             <MessageCircle className="h-4 w-4" /> Enviar por WhatsApp
           </a>
           {order.customerEmail ? (
-            <a className="inline-flex items-center gap-1.5 text-indigo-700 hover:underline" href={mailtoLink(order.customerEmail, `Tu pedido ${order.number}`, message)}>
+            <a className="inline-flex items-center gap-1.5 text-acero-700 hover:underline" href={mailtoLink(order.customerEmail, `Tu pedido ${order.number}`, message)}>
               <Mail className="h-4 w-4" /> Enviar por correo
             </a>
           ) : null}

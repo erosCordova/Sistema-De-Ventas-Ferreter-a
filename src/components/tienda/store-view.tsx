@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { priceOrder, priceWithIgv, whatsappLink } from "@/core/store";
 import { money } from "@/lib/format";
@@ -7,7 +8,8 @@ import type { Catalogue, CatalogueProduct, Promo } from "@/lib/store-types";
 import type { Cart } from "./cart";
 import { Checkout, emptyForm, type CheckoutForm } from "./checkout";
 import { Huincha } from "./huincha";
-import { CartIcon, CloseIcon, ProductArt, SearchIcon } from "./icons";
+import { BackIcon, BookIcon, CloseIcon, ProductArt } from "./icons";
+import { StoreFooter, StoreHeader } from "./shell";
 
 const normalize = (value: string) =>
   value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
@@ -36,7 +38,8 @@ function ProductCard({ product, quantity, onQuantity }: { product: CatalogueProd
           <ProductArt category={product.category} />
         )}
       </div>
-      <h2>{product.name}</h2>
+      <h3>{product.name}</h3>
+      <p className="t-family">{product.category}</p>
       {product.description ? <p className="t-desc">{product.description}</p> : null}
       <p className={soldOut ? "t-stock is-out" : product.available <= 5 ? "t-stock is-low" : "t-stock"}>
         {soldOut ? "Agotado" : product.available <= 5 ? `Quedan ${product.available}` : "En stock"}
@@ -49,11 +52,26 @@ function ProductCard({ product, quantity, onQuantity }: { product: CatalogueProd
         {quantity > 0 ? (
           <Stepper product={product} quantity={quantity} onQuantity={onQuantity} />
         ) : (
-          <button type="button" className="t-add" disabled={soldOut} aria-label={`Agregar ${product.name}`} onClick={() => onQuantity(product.id, 1)}>+</button>
+          <button type="button" className="t-add" disabled={soldOut} aria-label={`Agregar ${product.name}`} onClick={() => onQuantity(product.id, 1)}>
+            <span className="t-add-plus" aria-hidden="true">+</span>
+            <span className="t-add-text" aria-hidden="true">Agregar</span>
+          </button>
         )}
       </div>
     </article>
   );
+}
+
+function paymentPhrase(store: Catalogue["store"]): string {
+  const names = [
+    store.yapeNumber ? "Yape" : "",
+    store.plinNumber ? "Plin" : "",
+    store.bankAccount ? "transferencia" : "",
+    store.codEnabled ? "al recibir" : "",
+  ].filter(Boolean);
+  if (names.length === 0) return "";
+  const last = names.pop();
+  return `Paga con ${names.length > 0 ? `${names.join(", ")} o ${last}` : last}.`;
 }
 
 function CartLines({ lines, onQuantity }: { lines: Line[]; onQuantity: (id: number, quantity: number) => void }) {
@@ -81,7 +99,9 @@ export function StoreView({
   onQuantity,
   onCheckPromo,
   onSubmit,
+  startInCart = false,
 }: {
+  startInCart?: boolean;
   catalogue: Catalogue;
   cart: Cart;
   onQuantity: (productId: number, quantity: number) => void;
@@ -91,7 +111,7 @@ export function StoreView({
   const { store, products, categories } = catalogue;
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
-  const [drawer, setDrawer] = useState<"carrito" | "datos" | null>(null);
+  const [drawer, setDrawer] = useState<"carrito" | "datos" | null>(startInCart ? "carrito" : null);
   const [form, setForm] = useState<CheckoutForm>(() => emptyForm(store));
   const [promo, setPromo] = useState<Promo | null>(null);
 
@@ -142,43 +162,67 @@ export function StoreView({
 
   if (!store.enabled) {
     return (
-      <div className="t-closed">
-        <h1>{store.storeName}</h1>
-        <p>La tienda en línea abre pronto.</p>
-        {store.whatsapp ? (
-          <a className="t-primary" href={whatsappLink(store.whatsapp, "Hola, quiero hacer un pedido")}>Escríbenos por WhatsApp</a>
-        ) : null}
-      </div>
+      <>
+        <StoreHeader name={store.storeName} active="/tienda" />
+        <div className="t-closed">
+          <h1>La tienda en línea abre pronto</h1>
+          <p>Mientras tanto puedes escribirnos o conocer más sobre nosotros.</p>
+          {store.whatsapp ? (
+            <a className="t-primary" href={whatsappLink(store.whatsapp, "Hola, quiero hacer un pedido")}>Escríbenos por WhatsApp</a>
+          ) : null}
+        </div>
+        <StoreFooter store={store} />
+      </>
     );
   }
 
+  const promise = [
+    store.deliveryEnabled && store.freeDeliveryFrom > 0 ? `Delivery gratis desde ${money(store.freeDeliveryFrom)}.` : "",
+    paymentPhrase(store),
+  ].filter(Boolean).join(" ");
+
+  const categoryButtons = ["", ...categories].map((item) => (
+    <button key={item} type="button" className={category === item ? "is-on" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>
+      {item || "Todo"}
+    </button>
+  ));
+
+  const cartPanel = (
+    <>
+      <Huincha store={store} itemsTotal={pricing.itemsTotal} />
+      <CartLines lines={lines} onQuantity={onQuantity} />
+      <div className="t-subtotal">
+        <span>Subtotal</span>
+        <strong>{money(pricing.itemsTotal)}</strong>
+      </div>
+      <button type="button" className="t-primary" disabled={lines.length === 0} onClick={() => setDrawer("datos")}>
+        Continuar al pago
+      </button>
+    </>
+  );
+
   return (
     <>
-      <header className="t-header">
-        <div className="t-wrap">
-          <div className="t-brand">
-            <h1>{store.storeName}</h1>
-            <button type="button" className="t-cart-button" aria-label={`Ver carrito, ${units} productos`} onClick={() => setDrawer("carrito")}>
-              <CartIcon />
-              {units > 0 ? <span>{units}</span> : null}
-            </button>
-          </div>
-          <label className="t-search">
-            <SearchIcon />
-            <input type="search" aria-label="Buscar productos" placeholder="Busca cemento, tubos, focos" value={search} onChange={(event) => setSearch(event.target.value)} />
-          </label>
-        </div>
-      </header>
+      <StoreHeader name={store.storeName} active="/tienda" search={search} onSearch={setSearch} onCart={() => setDrawer("carrito")} />
 
       <div className="t-wrap t-layout">
+        <nav className="t-rail" aria-label="Categorías">
+          {categoryButtons}
+          <Link href="/tienda/reclamaciones" className="t-rail-book">
+            <BookIcon /> Libro de Reclamaciones
+          </Link>
+        </nav>
+
         <main>
-          <nav className="t-cats" aria-label="Categorías">
-            {["", ...categories].map((item) => (
-              <button key={item} type="button" className={category === item ? "is-on" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>
-                {item || "Todo"}
-              </button>
-            ))}
-          </nav>
+          <nav className="t-cats" aria-label="Categorías">{categoryButtons}</nav>
+          {!needle && !category ? (
+            <section className="t-hero">
+              <h1>{store.deliveryEnabled ? "Pide hoy y recíbelo en tu obra" : "Pide en línea y recoge en la tienda"}</h1>
+              <p>{promise}</p>
+            </section>
+          ) : (
+            <h1 className="t-results">{needle ? `Resultados para «${search.trim()}»` : category}</h1>
+          )}
           {visible.length === 0 ? (
             <p className="t-note">
               {products.length === 0 ? "Aún no hay productos publicados." : "No encontramos ese producto. Prueba con otra palabra."}
@@ -191,53 +235,45 @@ export function StoreView({
             </div>
           )}
           {store.whatsapp ? (
-            <p className="t-foot">
+            <p className="t-ask">
               ¿No encuentras algo? <a href={whatsappLink(store.whatsapp, "Hola, estoy buscando un producto")}>Pregúntanos por WhatsApp</a>
             </p>
           ) : null}
         </main>
 
         <aside className="t-aside" aria-label="Tu carrito">
-          <h2>Tu pedido</h2>
-          <Huincha store={store} itemsTotal={pricing.itemsTotal} />
-          <CartLines lines={lines} onQuantity={onQuantity} />
-          <button type="button" className="t-primary" disabled={lines.length === 0} onClick={() => setDrawer("datos")}>
-            <span>Continuar</span>
-            <span>{money(pricing.itemsTotal)}</span>
-          </button>
+          <h2>Tu carrito</h2>
+          {cartPanel}
         </aside>
       </div>
 
-      <div className="t-bar">
-        <Huincha store={store} itemsTotal={pricing.itemsTotal} />
-        <button type="button" className="t-bar-button" onClick={() => setDrawer("carrito")}>
-          <span>Ver carrito</span>
-          <span>{money(pricing.itemsTotal)}</span>
-        </button>
-      </div>
+      <StoreFooter store={store} />
+
+      {units > 0 ? (
+        <div className="t-bar">
+          <Huincha store={store} itemsTotal={pricing.itemsTotal} />
+          <button type="button" className="t-bar-button" onClick={() => setDrawer("carrito")}>
+            <span>Ver carrito</span>
+            <span>{money(pricing.itemsTotal)}</span>
+          </button>
+        </div>
+      ) : null}
 
       {drawer ? (
         <div className="t-overlay" onClick={() => setDrawer(null)}>
           <section className="t-drawer" role="dialog" aria-modal="true" aria-label={drawer === "carrito" ? "Tu carrito" : "Completa tu pedido"} onClick={(event) => event.stopPropagation()}>
             <div className="t-drawer-head">
-              <h2>{drawer === "carrito" ? "Tu carrito" : "Completa tu pedido"}</h2>
+              {drawer === "datos" ? (
+                <button type="button" className="t-close" aria-label="Volver al carrito" onClick={() => setDrawer("carrito")}><BackIcon /></button>
+              ) : null}
+              <h2>{drawer === "carrito" || lines.length === 0 ? "Tu carrito" : "Completa tu pedido"}</h2>
               <button type="button" className="t-close" aria-label="Cerrar" onClick={() => setDrawer(null)}><CloseIcon /></button>
             </div>
             <div className="t-drawer-body">
               {drawer === "carrito" || lines.length === 0 ? (
-                <>
-                  <Huincha store={store} itemsTotal={pricing.itemsTotal} />
-                  <CartLines lines={lines} onQuantity={onQuantity} />
-                  <button type="button" className="t-primary" disabled={lines.length === 0} onClick={() => setDrawer("datos")}>
-                    <span>Continuar</span>
-                    <span>{money(pricing.itemsTotal)}</span>
-                  </button>
-                </>
+                <div className="t-section">{cartPanel}</div>
               ) : (
-                <>
-                  <button type="button" className="t-link" onClick={() => setDrawer("carrito")}>Volver al carrito</button>
-                  <Checkout store={store} form={form} pricing={pricing} promo={activePromo} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} onPromo={setPromo} onCheckPromo={onCheckPromo} onSubmit={submit} />
-                </>
+                <Checkout store={store} form={form} pricing={pricing} promo={activePromo} onChange={(patch) => setForm((current) => ({ ...current, ...patch }))} onPromo={setPromo} onCheckPromo={onCheckPromo} onSubmit={submit} />
               )}
             </div>
           </section>

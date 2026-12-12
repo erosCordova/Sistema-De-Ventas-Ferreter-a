@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { cashMovements, products, saleItems, sales } from "@/db/schema";
+import { cashMovements, onlineOrders, products, saleItems, sales } from "@/db/schema";
 import { dayBounds, isoDay, startOfDay } from "@/core/dates";
 import { round2, toNumber } from "@/core/money";
 import { cashSummary } from "./cash.service";
@@ -18,7 +18,10 @@ export type DashboardDto = {
     cashIncome: number;
     cashExpense: number;
     cashNet: number;
+    profit: number;
+    onlineCount: number;
   };
+  ordersToPrepare: number;
   series: { date: string; label: string; total: number; count: number }[];
   lowStock: { id: number; sku: string; name: string; stock: number; minStock: number }[];
   topProducts: { productId: number; name: string; sku: string; units: number; total: number }[];
@@ -52,6 +55,7 @@ export async function getDashboard(): Promise<DashboardDto> {
     .select({
       units: sql<number>`coalesce(sum(${saleItems.quantity}), 0)::int`,
       total: sql<string>`coalesce(sum(${saleItems.lineSubtotal}), 0)`,
+      cost: sql<string>`coalesce(sum(${saleItems.quantity} * ${saleItems.unitCost}), 0)`,
     })
     .from(saleItems)
     .innerJoin(sales, eq(sales.id, saleItems.saleId))
@@ -138,6 +142,17 @@ export async function getDashboard(): Promise<DashboardDto> {
     .from(cashMovements)
     .where(and(gte(cashMovements.createdAt, today.start), lte(cashMovements.createdAt, today.end)));
 
+  const [online] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(onlineOrders)
+    .innerJoin(sales, eq(sales.id, onlineOrders.saleId))
+    .where(and(eq(sales.status, "completada"), gte(sales.createdAt, today.start), lte(sales.createdAt, today.end)));
+
+  const [toPrepare] = await db
+    .select({ total: sql<number>`count(*)::int` })
+    .from(onlineOrders)
+    .where(eq(onlineOrders.status, "confirmado"));
+
   const salesTotal = round2(toNumber(todaySales?.total));
   const salesCount = todaySales?.count ?? 0;
 
@@ -151,7 +166,10 @@ export async function getDashboard(): Promise<DashboardDto> {
       cashIncome: round2(toNumber(cashTodaySummary?.income)),
       cashExpense: round2(toNumber(cashTodaySummary?.expense)),
       cashNet: round2(toNumber(cashTodaySummary?.income) - toNumber(cashTodaySummary?.expense)),
+      profit: round2(toNumber(todayUnits?.total) - toNumber(todayUnits?.cost)),
+      onlineCount: online?.total ?? 0,
     },
+    ordersToPrepare: toPrepare?.total ?? 0,
     series: [...buckets.entries()].map(([date, value]) => ({
       date,
       label: date.slice(8, 10) + "/" + date.slice(5, 7),

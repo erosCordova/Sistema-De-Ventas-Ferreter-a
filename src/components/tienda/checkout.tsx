@@ -179,154 +179,164 @@ export function Checkout({
 
   return (
     <form className="t-form" onSubmit={submit}>
-      {store.deliveryEnabled ? (
+      <section className="t-section">
+        <h3>Tus datos</h3>
+        <Field label={form.receiptType === "factura" ? "Razón social" : "Tu nombre"}>
+          <input required minLength={3} maxLength={120} autoComplete="name" value={form.customerName} onChange={(e) => onChange({ customerName: e.target.value })} />
+        </Field>
+        <Field label="Celular">
+          <input required type="tel" inputMode="tel" maxLength={20} autoComplete="tel" placeholder="9XX XXX XXX" value={form.customerPhone} onChange={(e) => onChange({ customerPhone: e.target.value })} />
+        </Field>
+      </section>
+
+      <section className="t-section">
+        {store.deliveryEnabled ? (
+          <Choice
+            legend="Entrega"
+            name="entrega"
+            value={form.deliveryType}
+            onChange={(deliveryType) => onChange({ deliveryType })}
+            options={[
+              { value: "delivery", label: "A domicilio" },
+              { value: "recojo", label: "Recojo en tienda" },
+            ]}
+          />
+        ) : (
+          <h3>Recojo en tienda</h3>
+        )}
+        {form.deliveryType === "delivery" ? (
+          <>
+            <Field label="Dirección de entrega">
+              <input required minLength={8} maxLength={200} autoComplete="street-address" value={form.address} onChange={(e) => onChange({ address: e.target.value })} />
+            </Field>
+            <Field label="Referencia (opcional)">
+              <input maxLength={200} value={form.reference} onChange={(e) => onChange({ reference: e.target.value })} />
+            </Field>
+            {store.deliveryArea ? <p className="t-note">Repartimos en: {store.deliveryArea}</p> : null}
+          </>
+        ) : store.pickupAddress ? (
+          <p className="t-note">Recoge en: {store.pickupAddress}</p>
+        ) : null}
+      </section>
+
+      <section className="t-section">
         <Choice
-          legend="Entrega"
-          name="entrega"
-          value={form.deliveryType}
-          onChange={(deliveryType) => onChange({ deliveryType })}
-          options={[
-            { value: "delivery", label: "A domicilio" },
-            { value: "recojo", label: "Recojo en tienda" },
-          ]}
+          legend="Forma de pago"
+          name="pago"
+          value={form.paymentMethod}
+          onChange={(paymentMethod) => onChange({ paymentMethod })}
+          options={methods.map((method) => ({ value: method, label: PAYMENT_LABELS[method] }))}
         />
-      ) : null}
 
-      <Field label={form.receiptType === "factura" ? "Razón social" : "Tu nombre"}>
-        <input required minLength={3} maxLength={120} autoComplete="name" value={form.customerName} onChange={(e) => onChange({ customerName: e.target.value })} />
-      </Field>
-      <Field label="Celular">
-        <input required type="tel" inputMode="tel" maxLength={20} autoComplete="tel" placeholder="9XX XXX XXX" value={form.customerPhone} onChange={(e) => onChange({ customerPhone: e.target.value })} />
-      </Field>
-
-      {form.deliveryType === "delivery" ? (
-        <>
-          <Field label="Dirección de entrega">
-            <input required minLength={8} maxLength={200} autoComplete="street-address" value={form.address} onChange={(e) => onChange({ address: e.target.value })} />
-          </Field>
-          <Field label="Referencia (opcional)">
-            <input maxLength={200} value={form.reference} onChange={(e) => onChange({ reference: e.target.value })} />
-          </Field>
-          {store.deliveryArea ? <p className="t-note">Repartimos en: {store.deliveryArea}</p> : null}
-        </>
-      ) : store.pickupAddress ? (
-        <p className="t-note">Recoge en: {store.pickupAddress}</p>
-      ) : null}
-
-      <Choice
-        legend="Forma de pago"
-        name="pago"
-        value={form.paymentMethod}
-        onChange={(paymentMethod) => onChange({ paymentMethod })}
-        options={methods.map((method) => ({ value: method, label: PAYMENT_LABELS[method] }))}
-      />
-
-      {prepaid ? (
-        <div className="t-pay">
-          <p>
-            Paga <strong>{money(pricing.total)}</strong>
-            {store.payeeName ? ` a nombre de ${store.payeeName}` : ""} y envíanos la constancia.
-          </p>
-          <div className="t-pay-number">
-            <span>{payTo}</span>
-            <button type="button" className="t-link" onClick={() => copy(payTo)}>
-              {copied === payTo ? "Copiado" : "Copiar"}
-            </button>
-          </div>
-          {form.voucher ? (
-            <div className="t-voucher">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={form.voucher} alt="Constancia adjunta" />
-              <button type="button" className="t-link" onClick={() => onChange({ voucher: "" })}>
-                Quitar constancia
+        {prepaid ? (
+          <div className="t-pay">
+            <p>
+              Paga <strong>{money(pricing.total)}</strong>
+              {store.payeeName ? ` a nombre de ${store.payeeName}` : ""} y envíanos la constancia.
+            </p>
+            <div className="t-pay-number">
+              <span>{payTo}</span>
+              <button type="button" className="t-link" onClick={() => copy(payTo)}>
+                {copied === payTo ? "Copiado" : "Copiar"}
               </button>
             </div>
-          ) : (
-            <label className="t-upload">
-              Subir constancia
-              <input type="file" accept="image/*" onChange={pickVoucher} />
-            </label>
-          )}
-          <Field label={form.voucher ? "Número de operación (opcional)" : "O escribe el número de operación"}>
-            <input inputMode="numeric" maxLength={40} value={form.paymentRef} onChange={(e) => onChange({ paymentRef: e.target.value })} />
+            {form.voucher ? (
+              <div className="t-voucher">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={form.voucher} alt="Constancia adjunta" />
+                <button type="button" className="t-link" onClick={() => onChange({ voucher: "" })}>
+                  Quitar constancia
+                </button>
+              </div>
+            ) : (
+              <label className="t-upload">
+                Subir constancia
+                <input type="file" accept="image/*" onChange={pickVoucher} />
+              </label>
+            )}
+            <Field label={form.voucher ? "Número de operación (opcional)" : "O escribe el número de operación"}>
+              <input inputMode="numeric" maxLength={40} value={form.paymentRef} onChange={(e) => onChange({ paymentRef: e.target.value })} />
+            </Field>
+          </div>
+        ) : (
+          <div className="t-pay">
+            <Field label="¿Con cuánto pagarás? (opcional)">
+              <input inputMode="decimal" type="number" min={0} step="0.10" value={form.cashTendered} onChange={(e) => onChange({ cashTendered: e.target.value })} />
+            </Field>
+            {form.cashTendered ? (
+              <p className={change === null ? "t-error" : "t-ok"} aria-live="polite">
+                {change === null ? "Ese monto no cubre el total" : `Te llevaremos ${money(change)} de vuelto`}
+              </p>
+            ) : null}
+          </div>
+        )}
+      </section>
+
+      <section className="t-section">
+        <Choice
+          legend="Comprobante"
+          name="comprobante"
+          value={form.receiptType}
+          onChange={(receiptType) => onChange({ receiptType })}
+          options={[
+            { value: "boleta", label: "Boleta" },
+            { value: "factura", label: "Factura" },
+          ]}
+        />
+        <Field label={form.receiptType === "factura" ? "RUC" : "DNI (opcional)"}>
+          <input required={form.receiptType === "factura"} inputMode="numeric" maxLength={11} pattern={form.receiptType === "factura" ? "\\d{11}" : "\\d{8}|\\d{11}"} value={form.customerDoc} onChange={(e) => onChange({ customerDoc: e.target.value })} />
+        </Field>
+        <Choice
+          legend="Enviar el documento por"
+          name="envio"
+          value={form.receiptChannel}
+          onChange={(receiptChannel) => onChange({ receiptChannel })}
+          options={[
+            { value: "whatsapp", label: "WhatsApp" },
+            { value: "correo", label: "Correo" },
+          ]}
+        />
+        {form.receiptChannel === "correo" ? (
+          <Field label="Correo">
+            <input required type="email" maxLength={160} autoComplete="email" value={form.customerEmail} onChange={(e) => onChange({ customerEmail: e.target.value })} />
           </Field>
+        ) : null}
+      </section>
+
+      <section className="t-section">
+        <div className="t-promo">
+          <Field label="Código de promoción (opcional)">
+            <input maxLength={30} value={form.promoCode} onChange={(e) => { onPromo(null); setPromoError(""); onChange({ promoCode: e.target.value.toUpperCase() }); }} />
+          </Field>
+          <button type="button" className="t-secondary" onClick={applyPromo} disabled={form.promoCode.trim().length < 3}>
+            Aplicar
+          </button>
         </div>
-      ) : (
-        <div className="t-pay">
-          <Field label="¿Con cuánto pagarás? (opcional)">
-            <input inputMode="decimal" type="number" min={0} step="0.10" value={form.cashTendered} onChange={(e) => onChange({ cashTendered: e.target.value })} />
-          </Field>
-          {form.cashTendered ? (
-            <p className={change === null ? "t-error" : "t-ok"} aria-live="polite">
-              {change === null ? "Ese monto no cubre el total" : `Te llevaremos ${money(change)} de vuelto`}
-            </p>
+        {promo ? <p className="t-ok">{promo.percent} % de descuento{promo.minTotal > 0 ? ` desde ${money(promo.minTotal)}` : ""}</p> : null}
+        {promoError ? <p className="t-error">{promoError}</p> : null}
+        <Field label="Indicaciones (opcional)">
+          <textarea maxLength={300} rows={2} value={form.notes} onChange={(e) => onChange({ notes: e.target.value })} />
+        </Field>
+        <label className="t-check">
+          <input type="checkbox" required checked={form.acceptPrivacy} onChange={(e) => onChange({ acceptPrivacy: e.target.checked })} />
+          <span>Acepto que usen mis datos solo para atender y entregar este pedido.</span>
+        </label>
+      </section>
+
+      <div className="t-confirm">
+        {error ? <p className="t-error" role="alert">{error}</p> : null}
+        <dl className="t-totals">
+          <div><dt>Productos (incluye IGV)</dt><dd>{money(pricing.itemsTotal + pricing.discount)}</dd></div>
+          {pricing.discount > 0 ? <div className="t-ok"><dt>Descuento</dt><dd>− {money(pricing.discount)}</dd></div> : null}
+          {form.deliveryType === "delivery" ? (
+            <div><dt>Delivery</dt><dd>{pricing.deliveryFee === 0 ? "Gratis" : money(pricing.deliveryFee)}</dd></div>
           ) : null}
-        </div>
-      )}
-
-      <Choice
-        legend="Comprobante"
-        name="comprobante"
-        value={form.receiptType}
-        onChange={(receiptType) => onChange({ receiptType })}
-        options={[
-          { value: "boleta", label: "Boleta" },
-          { value: "factura", label: "Factura" },
-        ]}
-      />
-      <Field label={form.receiptType === "factura" ? "RUC" : "DNI (opcional)"}>
-        <input required={form.receiptType === "factura"} inputMode="numeric" maxLength={11} pattern={form.receiptType === "factura" ? "\\d{11}" : "\\d{8}|\\d{11}"} value={form.customerDoc} onChange={(e) => onChange({ customerDoc: e.target.value })} />
-      </Field>
-
-      <Choice
-        legend="Enviar el documento por"
-        name="envio"
-        value={form.receiptChannel}
-        onChange={(receiptChannel) => onChange({ receiptChannel })}
-        options={[
-          { value: "whatsapp", label: "WhatsApp" },
-          { value: "correo", label: "Correo" },
-        ]}
-      />
-      {form.receiptChannel === "correo" ? (
-        <Field label="Correo">
-          <input required type="email" maxLength={160} autoComplete="email" value={form.customerEmail} onChange={(e) => onChange({ customerEmail: e.target.value })} />
-        </Field>
-      ) : null}
-
-      <div className="t-promo">
-        <Field label="Código de promoción (opcional)">
-          <input maxLength={30} value={form.promoCode} onChange={(e) => { onPromo(null); setPromoError(""); onChange({ promoCode: e.target.value.toUpperCase() }); }} />
-        </Field>
-        <button type="button" className="t-secondary" onClick={applyPromo} disabled={form.promoCode.trim().length < 3}>
-          Aplicar
+          <div className="t-grand"><dt>Total</dt><dd>{money(pricing.total)}</dd></div>
+        </dl>
+        <button type="submit" className="t-primary" disabled={sending || methods.length === 0}>
+          {sending ? "Enviando pedido…" : "Confirmar pedido"}
         </button>
       </div>
-      {promo ? <p className="t-ok">{promo.percent} % de descuento{promo.minTotal > 0 ? ` desde ${money(promo.minTotal)}` : ""}</p> : null}
-      {promoError ? <p className="t-error">{promoError}</p> : null}
-
-      <Field label="Indicaciones (opcional)">
-        <textarea maxLength={300} rows={2} value={form.notes} onChange={(e) => onChange({ notes: e.target.value })} />
-      </Field>
-
-      <label className="t-check">
-        <input type="checkbox" required checked={form.acceptPrivacy} onChange={(e) => onChange({ acceptPrivacy: e.target.checked })} />
-        <span>Acepto que usen mis datos solo para atender y entregar este pedido.</span>
-      </label>
-
-      <dl className="t-totals">
-        <div><dt>Productos (incluye IGV)</dt><dd>{money(pricing.itemsTotal + pricing.discount)}</dd></div>
-        {pricing.discount > 0 ? <div className="t-ok"><dt>Descuento</dt><dd>− {money(pricing.discount)}</dd></div> : null}
-        {form.deliveryType === "delivery" ? (
-          <div><dt>Delivery</dt><dd>{pricing.deliveryFee === 0 ? "Gratis" : money(pricing.deliveryFee)}</dd></div>
-        ) : null}
-        <div className="t-grand"><dt>Total</dt><dd>{money(pricing.total)}</dd></div>
-      </dl>
-
-      {error ? <p className="t-error" role="alert">{error}</p> : null}
-      <button type="submit" className="t-primary" disabled={sending || methods.length === 0}>
-        {sending ? "Enviando pedido…" : "Enviar pedido"}
-      </button>
     </form>
   );
 }

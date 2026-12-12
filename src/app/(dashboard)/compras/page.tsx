@@ -1,23 +1,27 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { CheckCircle2, FileText, Plus, Trash2, Truck } from "lucide-react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { useCreatePurchase, useProducts, usePurchases, useSuppliers } from "@/lib/hooks";
+import { useProducts, usePurchases, useSuppliers } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, date, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
-import type { PaymentMethod, Purchase } from "@/lib/types";
+import type { PaymentMethod, Product, Purchase } from "@/lib/types";
+import type { PurchaseOrder } from "@/lib/store-types";
+import { computeTotals } from "@/core/money";
+import { priceWithIgv } from "@/core/store";
 import {
   Badge,
   Button,
   Card,
-  CardBody,
   CardHeader,
   EmptyState,
   Field,
   Input,
   Modal,
-  PageHeader,
   Select,
   Spinner,
   TBody,
@@ -27,6 +31,7 @@ import {
   TR,
   Table,
   Tabs,
+  cn,
 } from "@/components/ui";
 
 type Line = { key: number; productId: number | ""; quantity: number; unitCost: number };
@@ -34,367 +39,477 @@ type Line = { key: number; productId: number | ""; quantity: number; unitCost: n
 const newLine = (): Line => ({ key: Date.now() + Math.random(), productId: "", quantity: 1, unitCost: 0 });
 
 export default function ComprasPage() {
-  const { can } = useAuth();
-  const toast = useToast();
-  const [tab, setTab] = useState<"nueva" | "historial">("nueva");
+  return (
+    <Suspense fallback={<Spinner />}>
+      <Compras />
+    </Suspense>
+  );
+}
 
-  const productsQuery = useProducts({});
-  const suppliersQuery = useSuppliers();
-  const createPurchase = useCreatePurchase();
+function Compras() {
+  const reorder = useSearchParams().get("reponer");
+  const [tab, setTab] = useState<"inventario" | "recibidas">("inventario");
+  const products = useProducts({});
 
-  const [supplierId, setSupplierId] = useState<number | "">("");
-  const [documentType, setDocumentType] = useState<"Factura" | "Boleta" | "Guía" | "Otro">("Factura");
-  const [documentNumber, setDocumentNumber] = useState("");
-  const [method, setMethod] = useState<PaymentMethod>("transferencia");
-  const [lines, setLines] = useState<Line[]>([newLine()]);
-  const [created, setCreated] = useState<Purchase | null>(null);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[2rem] font-bold leading-tight">Inventario y compras</h1>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "inventario", label: "Inventario y órdenes" },
+            { value: "recibidas", label: "Compras recibidas" },
+          ]}
+        />
+      </div>
+      {tab === "recibidas" ? (
+        <History />
+      ) : products.data ? (
+        <>
+          <div className="grid items-start gap-4 2xl:grid-cols-[1.35fr_1fr]">
+            <Inventory products={products.data.data} />
+            <NewOrder key={reorder ?? "nueva"} products={products.data.data} reorder={reorder} />
+          </div>
+          <Orders />
+        </>
+      ) : (
+        <Spinner label="Cargando el inventario…" />
+      )}
+    </div>
+  );
+}
 
-  const [from, setFrom] = useState(daysAgoInput(29));
-  const [to, setTo] = useState(todayInput());
+function Inventory({ products }: { products: Product[] }) {
   const [search, setSearch] = useState("");
-  const purchasesQuery = usePurchases({ from, to, search: search || undefined });
-  const [detail, setDetail] = useState<Purchase | null>(null);
-
-  const productsById = useMemo(
-    () => new Map((productsQuery.data?.data ?? []).map((product) => [product.id, product])),
-    [productsQuery.data],
+  const [onlyLow, setOnlyLow] = useState(false);
+  const term = search.trim().toLowerCase();
+  const rows = products.filter(
+    (item) => (!onlyLow || item.lowStock) && (!term || item.name.toLowerCase().includes(term) || item.sku.toLowerCase().includes(term)),
   );
 
-  const totals = useMemo(() => {
-    const subtotal = lines.reduce((acc, line) => acc + line.quantity * line.unitCost, 0);
-    const igv = subtotal * 0.18;
-    return {
-      subtotal: Math.round(subtotal * 100) / 100,
-      igv: Math.round(igv * 100) / 100,
-      total: Math.round((subtotal + igv) * 100) / 100,
-    };
-  }, [lines]);
+  return (
+    <Card className="min-w-0">
+      <CardHeader
+        title="Inventario"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+              <input type="checkbox" className="h-5 w-5 accent-acero-700" checked={onlyLow} onChange={(event) => setOnlyLow(event.target.checked)} />
+              Solo por reponer
+            </label>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre o código" className="w-64 pl-9" />
+            </div>
+          </div>
+        }
+      />
+      <div className="max-h-[34rem] overflow-auto">
+        <Table>
+          <THead>
+            <TR>
+              <TH>Código</TH>
+              <TH>Producto</TH>
+              <TH className="text-right">Stock</TH>
+              <TH className="text-right">Mínimo</TH>
+              <TH>Estado</TH>
+              <TH className="text-right">Venta</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {rows.map((item) => (
+              <TR key={item.id}>
+                <TD className="whitespace-nowrap text-sm text-slate-500">{item.sku}</TD>
+                <TD className="font-medium">{item.name}</TD>
+                <TD className={cn("text-right font-semibold", item.lowStock && "text-rose-600")}>{item.stock}</TD>
+                <TD className="text-right text-slate-500">{item.minStock}</TD>
+                <TD>
+                  <Badge tone={item.lowStock ? "danger" : "success"}>{item.lowStock ? "Reponer" : "Bien"}</Badge>
+                </TD>
+                <TD className="whitespace-nowrap text-right">{money(priceWithIgv(item.price))}</TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+        {rows.length === 0 ? <EmptyState title="Sin resultados" /> : null}
+      </div>
+    </Card>
+  );
+}
 
+/** Líneas sugeridas al llegar desde «Por reponer»: hasta el doble del mínimo. */
+function suggestedLines(products: Product[], reorder: string | null): Line[] {
+  const ids = new Set((reorder ?? "").split(",").map(Number));
+  const lines = products
+    .filter((item) => ids.has(item.id))
+    .map((item) => ({ ...newLine(), productId: item.id, quantity: Math.max(1, item.minStock * 2 - item.stock), unitCost: item.cost }));
+  return lines.length > 0 ? lines : [newLine()];
+}
+
+function NewOrder({ products, reorder }: { products: Product[]; reorder: string | null }) {
+  const { can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const suppliers = useSuppliers();
+  const [supplierId, setSupplierId] = useState<number | "">("");
+  const [lines, setLines] = useState<Line[]>(() => suggestedLines(products, reorder));
+  const [receiving, setReceiving] = useState<number | null>(null);
   const canBuy = can("admin", "almacenero");
+
+  const items = lines
+    .filter((line) => line.productId !== "" && line.quantity > 0)
+    .map((line) => ({ productId: Number(line.productId), quantity: line.quantity, unitCost: line.unitCost }));
+  const totals = computeTotals(items.reduce((sum, item) => sum + item.quantity * item.unitCost, 0));
+  const ready = Boolean(supplierId) && items.length > 0;
 
   function updateLine(key: number, patch: Partial<Line>) {
     setLines((current) => current.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   }
 
-  async function submit() {
-    if (!supplierId) {
-      toast.error("Selecciona un proveedor");
-      return;
-    }
-    const items = lines
-      .filter((line) => line.productId !== "" && line.quantity > 0)
-      .map((line) => ({
-        productId: Number(line.productId),
-        quantity: line.quantity,
-        unitCost: line.unitCost,
-      }));
-
-    if (items.length === 0) {
-      toast.error("Agrega al menos un producto con cantidad válida");
-      return;
-    }
-
-    try {
-      const purchase = await createPurchase.mutateAsync({
-        supplierId,
-        documentType,
-        documentNumber: documentNumber.trim() || undefined,
-        method,
-        items,
-      });
-      toast.success(`Compra ${purchase.number} registrada`, `Total: ${money(purchase.total)}`);
-      setCreated(purchase);
+  const save = useMutation({
+    mutationFn: () => api.post<{ id: number; number: string }>("/api/purchase-orders", { supplierId, items }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
       setLines([newLine()]);
-      setDocumentNumber("");
-    } catch (error) {
-      toast.error("No se pudo registrar la compra", error instanceof Error ? error.message : undefined);
+    },
+    onError: (error) => toast.error("No se pudo guardar la orden", error.message),
+  });
+
+  async function saveOrder(receive: boolean) {
+    try {
+      const order = await save.mutateAsync();
+      if (receive) setReceiving(order.id);
+      else toast.success(`Orden ${order.number} guardada`, "Recíbela cuando llegue la mercadería.");
+    } catch {
+      // El aviso ya se mostró.
     }
   }
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Compras"
-        description="Ingresa mercadería, recalcula el costo promedio ponderado y registra el egreso de caja."
-        actions={
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { value: "nueva", label: "Nueva compra", icon: <Truck className="h-3.5 w-3.5" /> },
-              { value: "historial", label: "Historial" },
-            ]}
-          />
-        }
-      />
+    <Card>
+      <CardHeader title="Nueva orden de compra" />
+      <div className="space-y-4 p-5">
+        <Field label="Proveedor">
+          <Select value={supplierId} onChange={(event) => setSupplierId(event.target.value ? Number(event.target.value) : "")} disabled={!canBuy}>
+            <option value="">Selecciona un proveedor</option>
+            {(suppliers.data ?? [])
+              .filter((supplier) => supplier.active)
+              .map((supplier) => (
+                <option key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </option>
+              ))}
+          </Select>
+        </Field>
 
-      {tab === "nueva" ? (
-        <Card>
-          <CardHeader title="Datos del documento" description="Proveedor, comprobante y medio de pago" />
-          <CardBody className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Proveedor" className="sm:col-span-2">
+        <ul className="space-y-3">
+          {lines.map((line, index) => (
+            <li key={line.key} className="grid grid-cols-[1fr_1fr_1fr_2.75rem] items-end gap-2 border-b border-slate-200 pb-3">
+              <Field label="Producto" className="col-span-4">
                 <Select
-                  value={supplierId}
-                  onChange={(event) => setSupplierId(event.target.value ? Number(event.target.value) : "")}
+                  value={line.productId}
                   disabled={!canBuy}
+                  onChange={(event) => {
+                    const productId = event.target.value ? Number(event.target.value) : "";
+                    const found = products.find((item) => item.id === productId);
+                    updateLine(line.key, { productId, unitCost: found ? found.cost : 0 });
+                  }}
                 >
-                  <option value="">Selecciona un proveedor</option>
-                  {(suppliersQuery.data ?? []).map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.name} · {supplier.ruc}
+                  <option value="">Selecciona un producto</option>
+                  {products.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name} ({item.sku})
                     </option>
                   ))}
                 </Select>
               </Field>
-              <Field label="Tipo de documento">
-                <Select
-                  value={documentType}
-                  onChange={(event) => setDocumentType(event.target.value as typeof documentType)}
-                  disabled={!canBuy}
-                >
-                  {["Factura", "Boleta", "Guía", "Otro"].map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </Select>
+              <Field label="Cantidad">
+                <Input type="number" min={1} value={line.quantity} disabled={!canBuy} onChange={(event) => updateLine(line.key, { quantity: Math.max(0, Math.floor(Number(event.target.value) || 0)) })} />
               </Field>
-              <Field label="Número" hint="opcional">
-                <Input
-                  value={documentNumber}
-                  onChange={(event) => setDocumentNumber(event.target.value)}
-                  placeholder="F001-000123"
-                  disabled={!canBuy}
-                />
+              <Field label="Costo unitario">
+                <Input type="number" min={0} step="0.01" value={line.unitCost} disabled={!canBuy} onChange={(event) => updateLine(line.key, { unitCost: Math.max(0, Number(event.target.value) || 0) })} />
               </Field>
-              <Field label="Medio de pago">
-                <Select
-                  value={method}
-                  onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-                  disabled={!canBuy}
-                >
-                  {Object.entries(METHOD_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-            </div>
-
-            <div className="rounded-lg border border-slate-200">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
-                <p className="text-xs font-semibold text-slate-700">Productos a ingresar</p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setLines((current) => [...current, newLine()])}
-                  disabled={!canBuy}
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  Agregar línea
-                </Button>
+              <div>
+                <p className="text-sm font-medium text-slate-700">Importe</p>
+                <p className="flex h-11 items-center font-display text-lg font-bold">{money(line.quantity * line.unitCost)}</p>
               </div>
+              <button
+                type="button"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50 disabled:opacity-30"
+                aria-label={`Quitar línea ${index + 1}`}
+                disabled={!canBuy || lines.length === 1}
+                onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
+              >
+                <Trash2 className="h-5 w-5" />
+              </button>
+            </li>
+          ))}
+        </ul>
 
-              <div className="divide-y divide-slate-100">
-                {lines.map((line) => {
-                  const product = line.productId ? productsById.get(Number(line.productId)) : undefined;
-                  return (
-                    <div key={line.key} className="grid gap-2 px-4 py-3 sm:grid-cols-[1fr_100px_130px_120px_40px]">
-                      <Select
-                        value={line.productId}
-                        onChange={(event) => {
-                          const productId = event.target.value ? Number(event.target.value) : "";
-                          const selected = productId ? productsById.get(Number(productId)) : undefined;
-                          updateLine(line.key, {
-                            productId,
-                            unitCost: selected ? Number(selected.cost) || Math.round(selected.price * 0.7 * 100) / 100 : line.unitCost,
-                          });
-                        }}
-                        disabled={!canBuy}
-                      >
-                        <option value="">Selecciona producto</option>
-                        {(productsQuery.data?.data ?? []).map((item) => (
-                          <option key={item.id} value={item.id}>
-                            {item.sku} · {item.name}
-                          </option>
-                        ))}
-                      </Select>
-                      <Input
-                        type="number"
-                        min={1}
-                        value={line.quantity}
-                        onChange={(event) => updateLine(line.key, { quantity: Number(event.target.value) || 0 })}
-                        placeholder="Cant."
-                        disabled={!canBuy}
-                      />
-                      <Input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        value={line.unitCost}
-                        onChange={(event) => updateLine(line.key, { unitCost: Number(event.target.value) || 0 })}
-                        placeholder="Costo unit."
-                        disabled={!canBuy}
-                      />
-                      <div className="flex items-center justify-end gap-2 text-xs text-slate-600">
-                        {money(line.quantity * line.unitCost)}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
-                        className="flex items-center justify-center rounded text-slate-400 hover:text-rose-600"
-                        aria-label="Quitar línea"
-                        disabled={!canBuy}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                      {product ? (
-                        <p className="text-[11px] text-slate-400 sm:col-span-5">
-                          Stock actual: {product.stock} {product.unit} · costo promedio {money(product.cost)}
-                        </p>
-                      ) : null}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+        <button
+          type="button"
+          disabled={!canBuy}
+          onClick={() => setLines((current) => [...current, newLine()])}
+          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border-[1.5px] border-dashed border-acero-700 font-semibold text-acero-700 hover:bg-acero-50 disabled:opacity-50"
+        >
+          <Plus className="h-4 w-4" /> Agregar producto
+        </button>
 
-            <div className="flex flex-col items-end gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-[11px] text-slate-500">
-                El costo promedio ponderado se recalcula automáticamente al registrar la compra.
-              </p>
-              <div className="flex items-center gap-4">
-                <div className="text-right text-xs text-slate-600">
-                  <p>Subtotal {money(totals.subtotal)}</p>
-                  <p>IGV {money(totals.igv)}</p>
-                  <p className="text-sm font-semibold text-slate-900">Total {money(totals.total)}</p>
-                </div>
-                <Button onClick={submit} loading={createPurchase.isPending} disabled={!canBuy}>
-                  <CheckCircle2 className="h-4 w-4" />
-                  Registrar compra
-                </Button>
-              </div>
-            </div>
-          </CardBody>
-        </Card>
+        <div className="flex items-end justify-between gap-3">
+          <p className="text-sm text-slate-500">
+            Costos sin IGV
+            <br />
+            IGV {money(totals.igv)}
+          </p>
+          <div className="text-right">
+            <p className="text-sm text-slate-500">Total de la orden</p>
+            <p className="font-display text-[2rem] font-bold leading-tight">{money(totals.total)}</p>
+          </div>
+        </div>
+
+        <Button size="lg" className="w-full" disabled={!canBuy || !ready} loading={save.isPending} onClick={() => saveOrder(false)}>
+          Guardar orden
+        </Button>
+        <Button size="lg" variant="outline" className="w-full" disabled={!canBuy || !ready || save.isPending} onClick={() => saveOrder(true)}>
+          Recibir mercadería y sumar al stock
+        </Button>
+      </div>
+      {receiving ? <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} /> : null}
+    </Card>
+  );
+}
+
+function ReceiveDialog({ orderId, onClose }: { orderId: number; onClose: () => void }) {
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [documentType, setDocumentType] = useState("Factura");
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [method, setMethod] = useState<PaymentMethod>("efectivo");
+
+  const receive = useMutation({
+    mutationFn: () => api.patch(`/api/purchase-orders/${orderId}`, { action: "recibir", documentType, documentNumber, method }),
+    onSuccess: async () => {
+      toast.success("Mercadería recibida", "El stock, el costo promedio y la caja ya están actualizados.");
+      await queryClient.invalidateQueries();
+      onClose();
+    },
+    onError: (error) => toast.error("No se pudo recibir la orden", error.message),
+  });
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Recibir mercadería"
+      description="Suma al stock y registra el pago al proveedor. Si cierras, la orden queda pendiente."
+      size="sm"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Ahora no</Button>
+          <Button loading={receive.isPending} onClick={() => receive.mutate()}>Sumar al stock</Button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Comprobante">
+          <Select value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+            {["Factura", "Boleta", "Guía", "Otro"].map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </Select>
+        </Field>
+        <Field label="Número" hint="opcional">
+          <Input value={documentNumber} maxLength={30} placeholder="F001-000123" onChange={(event) => setDocumentNumber(event.target.value)} />
+        </Field>
+        <Field label="Pagado con" className="sm:col-span-2">
+          <Select value={method} onChange={(event) => setMethod(event.target.value as PaymentMethod)}>
+            {Object.entries(METHOD_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+    </Modal>
+  );
+}
+
+const ORDER_TONES = { pendiente: "warning", recibida: "success", anulada: "neutral" } as const;
+
+function Orders() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [receiving, setReceiving] = useState<number | null>(null);
+  const [cancelling, setCancelling] = useState<PurchaseOrder | null>(null);
+  const query = useQuery({ queryKey: ["purchase-orders"], queryFn: () => api.get<PurchaseOrder[]>("/api/purchase-orders") });
+  const orders = query.data ?? [];
+  const canBuy = can("admin", "almacenero");
+
+  const cancel = useMutation({
+    mutationFn: (id: number) => api.patch(`/api/purchase-orders/${id}`, { action: "anular" }),
+    onSuccess: async () => {
+      toast.success("Orden anulada");
+      setCancelling(null);
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => toast.error("No se pudo anular la orden", error.message),
+  });
+
+  return (
+    <Card>
+      <CardHeader title="Órdenes de compra" />
+      {query.isLoading ? (
+        <Spinner />
+      ) : orders.length === 0 ? (
+        <p className="px-5 py-6 text-slate-500">Aún no hay órdenes. Guarda una para pedir mercadería a un proveedor.</p>
       ) : (
-        <Card>
-          <CardHeader
-            title="Historial de compras"
-            description="Comprobantes de compra registrados"
-            actions={
-              <div className="flex flex-wrap items-center gap-2">
-                <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="h-9 w-[140px]" />
-                <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="h-9 w-[140px]" />
-                <Input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Proveedor o documento"
-                  className="h-9 w-[200px]"
-                />
-              </div>
-            }
-          />
-          <CardBody className="px-0 py-0">
-            {purchasesQuery.isLoading ? (
-              <Spinner label="Cargando compras…" />
-            ) : (purchasesQuery.data?.length ?? 0) === 0 ? (
-              <EmptyState icon={<Truck className="h-5 w-5" />} title="No hay compras en el rango" />
-            ) : (
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Compra</TH>
-                    <TH>Fecha</TH>
-                    <TH>Proveedor</TH>
-                    <TH>Documento</TH>
-                    <TH className="text-right">Ítems</TH>
-                    <TH className="text-right">Total</TH>
-                    <TH>Estado</TH>
-                  </TR>
-                </THead>
-                <TBody>
-                  {purchasesQuery.data?.map((purchase) => (
-                    <TR key={purchase.id} onClick={() => setDetail(purchase)}>
-                      <TD className="font-mono text-[11px] text-slate-700">{purchase.number ?? "—"}</TD>
-                      <TD className="whitespace-nowrap text-[11px] text-slate-500">
-                        {dateTime(purchase.createdAt)}
-                      </TD>
-                      <TD>
-                        <p className="text-xs text-slate-800">{purchase.supplierName}</p>
-                        <p className="text-[11px] text-slate-400">{purchase.supplierRuc}</p>
-                      </TD>
-                      <TD className="text-xs text-slate-600">
-                        {purchase.documentType} {purchase.documentNumber ?? ""}
-                      </TD>
-                      <TD className="text-right text-xs">{purchase.items.length}</TD>
-                      <TD className="text-right text-xs font-semibold text-slate-900">
-                        {money(purchase.total)}
-                      </TD>
-                      <TD>
-                        <Badge tone={purchase.status === "registrada" ? "success" : "danger"}>
-                          {purchase.status === "registrada" ? "Registrada" : "Anulada"}
-                        </Badge>
-                      </TD>
-                    </TR>
-                  ))}
-                </TBody>
-              </Table>
-            )}
-          </CardBody>
-        </Card>
+        <Table>
+          <THead>
+            <TR>
+              <TH>Orden</TH>
+              <TH>Fecha</TH>
+              <TH>Proveedor</TH>
+              <TH>Productos</TH>
+              <TH className="text-right">Total</TH>
+              <TH>Estado</TH>
+              <TH className="text-right">Acción</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {orders.map((order) => (
+              <TR key={order.id}>
+                <TD className="whitespace-nowrap font-semibold">{order.number}</TD>
+                <TD className="whitespace-nowrap text-slate-500">{date(order.createdAt)}</TD>
+                <TD>{order.supplierName}</TD>
+                <TD className="min-w-56 text-sm">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(", ")}</TD>
+                <TD className="whitespace-nowrap text-right font-semibold">{money(order.total)}</TD>
+                <TD>
+                  <Badge tone={ORDER_TONES[order.status]}>{order.status === "pendiente" ? "Pendiente" : order.status === "recibida" ? "Recibida" : "Anulada"}</Badge>
+                </TD>
+                <TD>
+                  {order.status === "pendiente" && canBuy ? (
+                    <div className="flex justify-end gap-2">
+                      <Button size="sm" variant="secondary" onClick={() => setReceiving(order.id)}>Recibir</Button>
+                      <Button size="sm" variant="ghost" onClick={() => setCancelling(order)}>Anular</Button>
+                    </div>
+                  ) : null}
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
       )}
-
+      {receiving ? <ReceiveDialog orderId={receiving} onClose={() => setReceiving(null)} /> : null}
       <Modal
-        open={Boolean(created)}
-        onClose={() => setCreated(null)}
-        title={`Compra ${created?.number ?? ""} registrada`}
-        description="El stock y el costo promedio fueron actualizados."
+        open={Boolean(cancelling)}
+        onClose={() => setCancelling(null)}
+        title={`Anular ${cancelling?.number ?? ""}`}
+        size="sm"
         footer={
-          <Button variant="outline" onClick={() => setCreated(null)}>
-            Cerrar
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setCancelling(null)}>Volver</Button>
+            <Button variant="danger" loading={cancel.isPending} onClick={() => cancelling && cancel.mutate(cancelling.id)}>Anular orden</Button>
+          </>
         }
       >
-        {created ? <PurchaseDetail purchase={created} /> : null}
+        <p>La orden a {cancelling?.supplierName} ya no podrá recibirse.</p>
       </Modal>
+    </Card>
+  );
+}
 
+function History() {
+  const [from, setFrom] = useState(daysAgoInput(29));
+  const [to, setTo] = useState(todayInput());
+  const [search, setSearch] = useState("");
+  const query = usePurchases({ from, to, search: search || undefined });
+  const [detail, setDetail] = useState<Purchase | null>(null);
+
+  return (
+    <Card>
+      <CardHeader
+        title="Compras recibidas"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Input type="date" aria-label="Desde" value={from} onChange={(event) => setFrom(event.target.value)} className="w-40" />
+            <Input type="date" aria-label="Hasta" value={to} onChange={(event) => setTo(event.target.value)} className="w-40" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Proveedor o documento" className="w-56" />
+          </div>
+        }
+      />
+      {query.isLoading ? (
+        <Spinner label="Cargando compras…" />
+      ) : (query.data?.length ?? 0) === 0 ? (
+        <EmptyState title="No hay compras en el rango" />
+      ) : (
+        <Table>
+          <THead>
+            <TR>
+              <TH>Compra</TH>
+              <TH>Fecha</TH>
+              <TH>Proveedor</TH>
+              <TH>Documento</TH>
+              <TH className="text-right">Productos</TH>
+              <TH className="text-right">Total</TH>
+              <TH>Estado</TH>
+            </TR>
+          </THead>
+          <TBody>
+            {query.data?.map((purchase) => (
+              <TR key={purchase.id} onClick={() => setDetail(purchase)}>
+                <TD className="whitespace-nowrap font-semibold">{purchase.number ?? "—"}</TD>
+                <TD className="whitespace-nowrap text-slate-500">{dateTime(purchase.createdAt)}</TD>
+                <TD>{purchase.supplierName}</TD>
+                <TD className="whitespace-nowrap">{purchase.documentType} {purchase.documentNumber ?? ""}</TD>
+                <TD className="text-right">{purchase.items.length}</TD>
+                <TD className="whitespace-nowrap text-right font-semibold">{money(purchase.total)}</TD>
+                <TD>
+                  <Badge tone={purchase.status === "registrada" ? "success" : "danger"}>
+                    {purchase.status === "registrada" ? "Registrada" : "Anulada"}
+                  </Badge>
+                </TD>
+              </TR>
+            ))}
+          </TBody>
+        </Table>
+      )}
       <Modal
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
         title={`Compra ${detail?.number ?? ""}`}
-        description={detail ? `${detail.supplierName} · ${date(detail.createdAt)}` : undefined}
+        description={detail ? `${detail.supplierName}, ${date(detail.createdAt)}` : undefined}
       >
         {detail ? <PurchaseDetail purchase={detail} /> : null}
       </Modal>
-    </div>
+    </Card>
   );
 }
 
 function PurchaseDetail({ purchase }: { purchase: Purchase }) {
   return (
-    <div className="space-y-4 text-xs">
+    <div className="space-y-4 text-sm">
       <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-4">
         <div>
-          <p className="text-[11px] uppercase text-slate-500">Proveedor</p>
+          <p className="text-xs text-slate-500">Proveedor</p>
           <p className="font-medium text-slate-900">{purchase.supplierName}</p>
-          <p className="text-[11px] text-slate-500">RUC {purchase.supplierRuc}</p>
+          <p className="text-xs text-slate-500">RUC {purchase.supplierRuc}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase text-slate-500">Documento</p>
+          <p className="text-xs text-slate-500">Documento</p>
           <p className="font-medium text-slate-900">
             {purchase.documentType} {purchase.documentNumber ?? ""}
           </p>
         </div>
         <div>
-          <p className="text-[11px] uppercase text-slate-500">Pago</p>
+          <p className="text-xs text-slate-500">Pago</p>
           <p className="font-medium text-slate-900">{METHOD_LABELS[purchase.method] ?? purchase.method}</p>
         </div>
         <div>
-          <p className="text-[11px] uppercase text-slate-500">Registrado por</p>
+          <p className="text-xs text-slate-500">Registrado por</p>
           <p className="font-medium text-slate-900">{purchase.userName}</p>
         </div>
       </div>
@@ -412,12 +527,12 @@ function PurchaseDetail({ purchase }: { purchase: Purchase }) {
           {purchase.items.map((item) => (
             <TR key={item.id}>
               <TD>
-                <p className="text-xs text-slate-800">{item.name}</p>
-                <p className="font-mono text-[10px] text-slate-400">{item.sku}</p>
+                <p>{item.name}</p>
+                <p className="text-xs text-slate-500">{item.sku}</p>
               </TD>
-              <TD className="text-right text-xs">{item.quantity}</TD>
-              <TD className="text-right text-xs">{money(item.unitCost)}</TD>
-              <TD className="text-right text-xs font-medium">{money(item.lineSubtotal)}</TD>
+              <TD className="text-right">{item.quantity}</TD>
+              <TD className="text-right">{money(item.unitCost)}</TD>
+              <TD className="text-right font-semibold">{money(item.lineSubtotal)}</TD>
             </TR>
           ))}
         </TBody>

@@ -149,7 +149,7 @@ export default function UsuariosPage() {
                   <TR key={user.id}>
                     <TD>
                       <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-100 text-[11px] font-semibold text-indigo-700">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-acero-50 text-xs font-semibold text-acero-700">
                           {user.name.slice(0, 1).toUpperCase()}
                         </span>
                         <span className="text-xs font-medium text-slate-800">{user.name}</span>
@@ -171,7 +171,7 @@ export default function UsuariosPage() {
                         {user.active ? "Activo" : "Inactivo"}
                       </Badge>
                     </TD>
-                    <TD className="text-[11px] text-slate-500">{date(user.createdAt)}</TD>
+                    <TD className="text-xs text-slate-500">{date(user.createdAt)}</TD>
                     <TD className="text-right">
                       <button
                         type="button"

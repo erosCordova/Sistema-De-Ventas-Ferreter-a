@@ -3,7 +3,6 @@
 import { useMemo, useState } from "react";
 import {
   Banknote,
-  CheckCircle2,
   CreditCard,
   Minus,
   Plus,
@@ -11,7 +10,6 @@ import {
   Search,
   ShoppingCart,
   Smartphone,
-  Trash2,
   Landmark,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
@@ -19,7 +17,8 @@ import { useCreateSale, useProducts, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Sale } from "@/lib/types";
-import { changeDue, mailtoLink, whatsappLink } from "@/core/store";
+import { computeTotals } from "@/core/money";
+import { changeDue, mailtoLink, priceWithIgv, whatsappLink } from "@/core/store";
 import {
   Badge,
   Button,
@@ -30,7 +29,6 @@ import {
   Field,
   Input,
   Modal,
-  PageHeader,
   Select,
   Spinner,
   TBody,
@@ -44,6 +42,8 @@ import {
 } from "@/components/ui";
 
 type CartLine = { product: Product; quantity: number };
+
+const STEP = "flex h-11 w-11 items-center justify-center rounded-lg border-[1.5px] border-slate-300 hover:bg-slate-100";
 
 const METHODS: { value: PaymentMethod; label: string; icon: typeof Banknote }[] = [
   { value: "efectivo", label: "Efectivo", icon: Banknote },
@@ -84,15 +84,10 @@ export default function VentasPage() {
   });
   const [detail, setDetail] = useState<Sale | null>(null);
 
-  const totals = useMemo(() => {
-    const subtotal = cart.reduce((acc, line) => acc + line.product.price * line.quantity, 0);
-    const igv = subtotal * 0.18;
-    return {
-      subtotal: Math.round(subtotal * 100) / 100,
-      igv: Math.round(igv * 100) / 100,
-      total: Math.round((subtotal + igv) * 100) / 100,
-    };
-  }, [cart]);
+  const totals = useMemo(
+    () => computeTotals(cart.reduce((acc, line) => acc + line.product.price * line.quantity, 0)),
+    [cart],
+  );
 
   const change =
     method === "efectivo" && received ? changeDue(totals.total, Number(received)) : null;
@@ -161,264 +156,212 @@ export default function VentasPage() {
 
   const canSell = can("admin", "vendedor");
 
+  const quickAmounts = [totals.total, 100, 200].filter((amount, index) => index === 0 || amount > totals.total);
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Ventas"
-        description="Emite boletas con IGV, descuenta stock y registra el ingreso en caja."
-        actions={
-          <Tabs
-            value={tab}
-            onChange={setTab}
-            tabs={[
-              { value: "nueva", label: "Nueva venta", icon: <ShoppingCart className="h-3.5 w-3.5" /> },
-              { value: "historial", label: "Historial" },
-            ]}
-          />
-        }
-      />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-[2rem] font-bold leading-tight">Caja</h1>
+        <Tabs
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { value: "nueva", label: "Nueva venta" },
+            { value: "historial", label: "Ventas anteriores" },
+          ]}
+        />
+      </div>
 
       {tab === "nueva" ? (
-        <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
-          <Card className="min-w-0">
-            <CardHeader title="Catálogo" description="Busca por nombre o SKU y agrega al carrito" />
-            <CardBody className="space-y-3">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Buscar producto…"
-                    className="pl-9"
-                  />
-                </div>
-                <Select
-                  value={category}
-                  onChange={(event) => setCategory(event.target.value)}
-                  className="sm:w-52"
-                >
-                  <option value="">Todas las categorías</option>
-                  {(productsQuery.data?.categories ?? []).map((item) => (
-                    <option key={item} value={item}>
-                      {item}
-                    </option>
-                  ))}
-                </Select>
-              </div>
+        <div className="grid items-start gap-4 lg:grid-cols-2 2xl:grid-cols-[1fr_1fr_22rem]">
+          <section aria-label="Productos" className="min-w-0 space-y-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-acero-700" />
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  // Un lector de códigos escribe el SKU y pulsa Enter.
+                  if (event.key !== "Enter") return;
+                  const list = productsQuery.data?.data ?? [];
+                  const match = list.find((item) => item.sku.toLowerCase() === search.trim().toLowerCase()) ?? (list.length === 1 ? list[0] : null);
+                  if (match && canSell) {
+                    addToCart(match);
+                    setSearch("");
+                  }
+                }}
+                placeholder="Escanea el código o escribe el producto"
+                aria-label="Buscar producto"
+                className="h-13 w-full rounded-lg border-2 border-acero-700 bg-white pl-12 pr-3 text-base focus:outline-none focus:ring-3 focus:ring-huincha-400"
+              />
+            </div>
+            <Select value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Categoría">
+              <option value="">Todas las categorías</option>
+              {(productsQuery.data?.categories ?? []).map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </Select>
 
-              {productsQuery.isLoading ? (
-                <Spinner label="Cargando catálogo…" />
-              ) : (productsQuery.data?.data.length ?? 0) === 0 ? (
-                <EmptyState title="Sin resultados" description="Prueba con otro nombre o categoría." />
-              ) : (
-                <div className="grid max-h-[520px] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-                  {productsQuery.data?.data.map((product) => (
+            {productsQuery.isLoading ? (
+              <Spinner label="Cargando catálogo…" />
+            ) : (productsQuery.data?.data.length ?? 0) === 0 ? (
+              <EmptyState title="Sin resultados" description="Prueba con otro nombre o categoría." />
+            ) : (
+              <div className="grid max-h-[62vh] grid-cols-2 gap-2 overflow-y-auto pb-1">
+                {productsQuery.data?.data.map((product) => (
+                  <button
+                    key={product.id}
+                    type="button"
+                    onClick={() => addToCart(product)}
+                    disabled={!canSell || product.stock === 0}
+                    className="flex min-h-24 flex-col justify-between gap-1 rounded-lg border-2 border-transparent bg-white p-3 text-left enabled:hover:border-acero-700 disabled:opacity-55"
+                  >
+                    <span className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</span>
+                    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+                      <span className="font-display text-xl font-bold">{money(priceWithIgv(product.price))}</span>
+                      <span className={cn("text-xs", product.lowStock ? "font-semibold text-rose-600" : "text-slate-500")}>
+                        {product.stock === 0 ? "Agotado" : `Stock ${product.stock}`}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section aria-label="Venta actual" className="min-w-0 rounded-xl bg-white p-5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-2xl font-bold">Venta actual</h2>
+              {cart.length > 0 ? (
+                <button type="button" onClick={() => setCart([])} className="min-h-10 text-sm font-semibold text-rose-600">
+                  Vaciar venta
+                </button>
+              ) : null}
+            </div>
+
+            {cart.length === 0 ? (
+              <p className="py-10 text-center text-slate-500">Escanea o toca un producto para empezar la venta.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-slate-200">
+                {cart.map((line) => (
+                  <li key={line.product.id} className="py-3">
+                    <p className="font-semibold leading-snug">{line.product.name}</p>
+                    <p className="text-sm text-slate-500">
+                      {money(priceWithIgv(line.product.price))} por {line.product.unit.toLowerCase()}
+                    </p>
+                    <div className="mt-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button type="button" className={STEP} onClick={() => updateQuantity(line.product.id, line.quantity - 1)} aria-label={`Quitar uno de ${line.product.name}`}>
+                          <Minus className="h-4 w-4" />
+                        </button>
+                        <input
+                          type="number"
+                          min={1}
+                          max={line.product.stock}
+                          value={line.quantity}
+                          onChange={(event) => updateQuantity(line.product.id, Number(event.target.value) || 0)}
+                          aria-label={`Cantidad de ${line.product.name}`}
+                          className="h-11 w-16 rounded-lg border-[1.5px] border-slate-300 text-center font-semibold"
+                        />
+                        <button type="button" className={STEP} onClick={() => updateQuantity(line.product.id, line.quantity + 1)} aria-label={`Agregar uno de ${line.product.name}`}>
+                          <Plus className="h-4 w-4" />
+                        </button>
+                      </div>
+                      <span className="font-display text-xl font-bold">{money(priceWithIgv(line.product.price * line.quantity))}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="mt-4 grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-[1.5fr_1fr]">
+              <Field label="Cliente">
+                <Input value={customerName} onChange={(event) => setCustomerName(event.target.value)} disabled={!canSell} />
+              </Field>
+              <Field label="DNI o RUC" hint="opcional">
+                <Input value={customerDoc} inputMode="numeric" onChange={(event) => setCustomerDoc(event.target.value)} disabled={!canSell} />
+              </Field>
+            </div>
+          </section>
+
+          <section aria-label="Cobro" className="space-y-4 rounded-xl bg-acero-700 p-5 text-white lg:col-span-2 2xl:sticky 2xl:top-4 2xl:col-span-1">
+            <div>
+              <p className="text-sm text-acero-200">Total a cobrar</p>
+              <p className="font-display text-[3.5rem] font-bold leading-none" aria-live="polite">{money(totals.total)}</p>
+              <p className="mt-1 text-sm text-acero-200">
+                Incluye IGV {money(totals.igv)}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2" role="group" aria-label="Método de pago">
+              {METHODS.map((item) => (
+                <button
+                  key={item.value}
+                  type="button"
+                  aria-pressed={method === item.value}
+                  onClick={() => setMethod(item.value)}
+                  className={cn(
+                    "flex min-h-13 items-center justify-center gap-2 rounded-lg border-[1.5px] px-2 font-semibold",
+                    method === item.value ? "border-huincha-400 bg-huincha-400 text-slate-900" : "border-acero-400 text-white hover:bg-acero-600",
+                  )}
+                >
+                  <item.icon className="h-4 w-4" />
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            {method === "efectivo" ? (
+              <div className="space-y-2">
+                <label className="block">
+                  <span className="text-sm text-acero-200">Efectivo recibido (S/)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.10"
+                    inputMode="decimal"
+                    value={received}
+                    onChange={(event) => setReceived(event.target.value)}
+                    disabled={!canSell}
+                    className="mt-1 h-14 w-full rounded-lg bg-white px-3 font-display text-[1.75rem] font-bold text-slate-900 focus:outline-none focus:ring-3 focus:ring-huincha-400"
+                  />
+                </label>
+                <div className="grid grid-cols-3 gap-2">
+                  {quickAmounts.map((amount, index) => (
                     <button
-                      key={product.id}
+                      key={amount}
                       type="button"
-                      onClick={() => addToCart(product)}
-                      disabled={!canSell}
-                      className={cn(
-                        "flex flex-col gap-1 rounded-lg border border-slate-200 p-3 text-left transition",
-                        canSell ? "hover:border-indigo-300 hover:bg-indigo-50/40" : "opacity-60",
-                      )}
+                      disabled={!canSell || cart.length === 0}
+                      onClick={() => setReceived(String(amount))}
+                      className="min-h-11 rounded-lg border-[1.5px] border-acero-400 text-sm font-semibold hover:bg-acero-600 disabled:opacity-50"
                     >
-                      <div className="flex items-start justify-between gap-2">
-                        <p className="line-clamp-2 text-xs font-medium text-slate-800">{product.name}</p>
-                        <span className="shrink-0 text-xs font-semibold text-slate-900">
-                          {money(product.price)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[10px] text-slate-400">{product.sku}</span>
-                        <Badge tone={product.stock === 0 ? "danger" : product.lowStock ? "warning" : "success"}>
-                          {product.stock} {product.unit}
-                        </Badge>
-                      </div>
+                      {index === 0 ? "Exacto" : `S/ ${amount}`}
                     </button>
                   ))}
                 </div>
-              )}
-            </CardBody>
-          </Card>
-
-          <Card className="h-fit min-w-0">
-            <CardHeader
-              title="Carrito"
-              description={`${cart.length} línea(s)`}
-              actions={
-                cart.length > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setCart([])}
-                    className="text-xs font-medium text-rose-600 hover:underline"
-                  >
-                    Vaciar
-                  </button>
-                ) : null
-              }
-            />
-            <CardBody className="space-y-4">
-              {cart.length === 0 ? (
-                <EmptyState
-                  icon={<ShoppingCart className="h-5 w-5" />}
-                  title="Carrito vacío"
-                  description="Agrega productos del catálogo para comenzar la venta."
-                />
-              ) : (
-                <ul className="space-y-2">
-                  {cart.map((line) => (
-                    <li key={line.product.id} className="rounded-lg border border-slate-200 p-2.5">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-medium text-slate-800">
-                            {line.product.name}
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            {money(line.product.price)} · {line.product.unit}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => updateQuantity(line.product.id, 0)}
-                          className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                          aria-label="Quitar"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                      <div className="mt-2 flex items-center justify-between">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(line.product.id, line.quantity - 1)}
-                            className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
-                            aria-label="Disminuir"
-                          >
-                            <Minus className="h-3 w-3" />
-                          </button>
-                          <input
-                            type="number"
-                            min={1}
-                            max={line.product.stock}
-                            value={line.quantity}
-                            onChange={(event) =>
-                              updateQuantity(line.product.id, Number(event.target.value) || 0)
-                            }
-                            className="h-7 w-14 rounded border border-slate-200 text-center text-xs"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateQuantity(line.product.id, line.quantity + 1)}
-                            className="rounded border border-slate-200 p-1 text-slate-600 hover:bg-slate-50"
-                            aria-label="Aumentar"
-                          >
-                            <Plus className="h-3 w-3" />
-                          </button>
-                        </div>
-                        <span className="text-xs font-semibold text-slate-900">
-                          {money(line.product.price * line.quantity)}
-                        </span>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Field label="Cliente" className="sm:col-span-2">
-                  <Input
-                    value={customerName}
-                    onChange={(event) => setCustomerName(event.target.value)}
-                    placeholder="Cliente varios"
-                    disabled={!canSell}
-                  />
-                </Field>
-                <Field label="DNI / RUC" hint="opcional">
-                  <Input
-                    value={customerDoc}
-                    onChange={(event) => setCustomerDoc(event.target.value)}
-                    placeholder="10456789012"
-                    disabled={!canSell}
-                  />
-                </Field>
-                <Field label="Método de pago">
-                  <Select
-                    value={method}
-                    onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-                    disabled={!canSell}
-                  >
-                    {METHODS.map((item) => (
-                      <option key={item.value} value={item.value}>
-                        {item.label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </div>
-
-              <div className="space-y-1.5 rounded-lg bg-slate-50 p-3 text-xs">
-                <div className="flex justify-between text-slate-600">
-                  <span>Subtotal (sin IGV)</span>
-                  <span>{money(totals.subtotal)}</span>
-                </div>
-                <div className="flex justify-between text-slate-600">
-                  <span>IGV 18 %</span>
-                  <span>{money(totals.igv)}</span>
-                </div>
-                <div className="flex justify-between border-t border-slate-200 pt-1.5 text-sm font-semibold text-slate-900">
-                  <span>Total a cobrar</span>
-                  <span>{money(totals.total)}</span>
+                <div className={cn("rounded-lg px-4 py-3", notEnoughCash ? "bg-rose-50 text-rose-600" : "bg-huincha-400 text-slate-900")} aria-live="polite">
+                  <p className="text-sm font-semibold">{notEnoughCash ? "Falta" : "Vuelto"}</p>
+                  <p className="font-display text-5xl font-bold leading-none">
+                    {money(notEnoughCash ? totals.total - Number(received) : (change ?? 0))}
+                  </p>
                 </div>
               </div>
+            ) : (
+              <p className="rounded-lg bg-acero-600 px-4 py-3">Verifica el abono en la cuenta de la tienda antes de cobrar.</p>
+            )}
 
-              {method === "efectivo" && canSell ? (
-                <div className="space-y-2">
-                  <Field label="Recibido (S/)" hint="para calcular el vuelto">
-                    <Input
-                      type="number"
-                      min={0}
-                      step="0.10"
-                      value={received}
-                      onChange={(event) => setReceived(event.target.value)}
-                    />
-                  </Field>
-                  <div className="flex flex-wrap gap-2">
-                    {[totals.total, 20, 50, 100, 200]
-                      .filter((amount, index) => index === 0 || amount > totals.total)
-                      .map((amount, index) => (
-                        <Button key={amount} size="sm" variant="outline" type="button" onClick={() => setReceived(String(amount))}>
-                          {index === 0 ? "Exacto" : money(amount)}
-                        </Button>
-                      ))}
-                  </div>
-                  {received ? (
-                    <p className={cn("flex justify-between text-sm font-semibold", notEnoughCash ? "text-rose-600" : "text-emerald-700")} aria-live="polite">
-                      <span>{notEnoughCash ? "Falta dinero" : "Vuelto"}</span>
-                      <span>{money(notEnoughCash ? totals.total - Number(received) : change)}</span>
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-
-              <Button
-                className="w-full"
-                size="lg"
-                onClick={submitSale}
-                loading={createSale.isPending}
-                disabled={!canSell || cart.length === 0 || notEnoughCash}
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Registrar venta
-              </Button>
-              {!canSell ? (
-                <p className="text-center text-[11px] text-slate-500">
-                  Tu rol permite consultar ventas, pero no registrarlas.
-                </p>
-              ) : null}
-            </CardBody>
-          </Card>
+            <button
+              type="button"
+              onClick={submitSale}
+              disabled={!canSell || cart.length === 0 || notEnoughCash || createSale.isPending}
+              className="min-h-14 w-full rounded-lg bg-white font-display text-2xl font-bold text-acero-700 enabled:hover:bg-huincha-100 disabled:opacity-50"
+            >
+              {createSale.isPending ? "Registrando…" : "Registrar venta"}
+            </button>
+            {!canSell ? <p className="text-center text-sm text-acero-200">Tu rol permite consultar, no registrar ventas.</p> : null}
+          </section>
         </div>
       ) : (
         <Card>
@@ -483,13 +426,13 @@ export default function VentasPage() {
                 <TBody>
                   {salesQuery.data?.map((sale) => (
                     <TR key={sale.id} onClick={() => setDetail(sale)}>
-                      <TD className="font-mono text-[11px] text-slate-700">{sale.number ?? "—"}</TD>
-                      <TD className="whitespace-nowrap text-[11px] text-slate-500">
+                      <TD className="font-mono text-xs text-slate-700">{sale.number ?? "—"}</TD>
+                      <TD className="whitespace-nowrap text-xs text-slate-500">
                         {dateTime(sale.createdAt)}
                       </TD>
                       <TD>
                         <p className="text-xs text-slate-800">{sale.customerName}</p>
-                        <p className="text-[11px] text-slate-400">{sale.customerDoc ?? "—"}</p>
+                        <p className="text-xs text-slate-400">{sale.customerDoc ?? "—"}</p>
                       </TD>
                       <TD className="text-xs text-slate-600">{sale.userName}</TD>
                       <TD className="text-xs text-slate-600">
@@ -589,16 +532,16 @@ export function SaleTicket({ sale }: { sale: Sale }) {
     <div className="space-y-4 text-xs">
       <div className="flex items-start justify-between gap-4 rounded-lg bg-slate-50 p-3">
         <div>
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">Cliente</p>
+          <p className="text-xs text-slate-500">Cliente</p>
           <p className="font-medium text-slate-900">{sale.customerName}</p>
-          <p className="text-[11px] text-slate-500">{sale.customerDoc ?? "Sin documento"}</p>
+          <p className="text-xs text-slate-500">{sale.customerDoc ?? "Sin documento"}</p>
         </div>
         <div className="text-right">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">Estado</p>
+          <p className="text-xs text-slate-500">Estado</p>
           <Badge tone={sale.status === "completada" ? "success" : "danger"}>
             {sale.status === "completada" ? "Completada" : "Anulada"}
           </Badge>
-          <p className="mt-1 text-[11px] text-slate-500">{METHOD_LABELS[sale.method] ?? sale.method}</p>
+          <p className="mt-1 text-xs text-slate-500">{METHOD_LABELS[sale.method] ?? sale.method}</p>
         </div>
       </div>
 
@@ -616,7 +559,7 @@ export function SaleTicket({ sale }: { sale: Sale }) {
             <TR key={item.id}>
               <TD>
                 <p className="text-xs text-slate-800">{item.name}</p>
-                <p className="font-mono text-[10px] text-slate-400">{item.sku}</p>
+                <p className="font-mono text-xs text-slate-400">{item.sku}</p>
               </TD>
               <TD className="text-right text-xs">{item.quantity}</TD>
               <TD className="text-right text-xs">{money(item.unitPrice)}</TD>

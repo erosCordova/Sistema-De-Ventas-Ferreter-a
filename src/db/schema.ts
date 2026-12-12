@@ -332,6 +332,11 @@ export const storeSettings = pgTable("store_settings", {
     .default("150"),
   deliveryArea: text("delivery_area").notNull().default(""),
   pickupAddress: text("pickup_address").notNull().default(""),
+  about: text("about").notNull().default(""),
+  openingHours: text("opening_hours").notNull().default(""),
+  businessName: text("business_name").notNull().default(""),
+  ruc: text("ruc").notNull().default(""),
+  businessAddress: text("business_address").notNull().default(""),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -430,6 +435,69 @@ export const orderVouchers = pgTable("order_vouchers", {
     .references(() => onlineOrders.id, { onDelete: "cascade" }),
   dataUrl: text("data_url").notNull(),
 });
+
+/** Orden de compra enviada a un proveedor; suma stock recién al recibirse. */
+export const purchaseOrders = pgTable(
+  "purchase_orders",
+  {
+    id: serial("id").primaryKey(),
+    number: text("number"),
+    supplierId: integer("supplier_id")
+      .notNull()
+      .references(() => suppliers.id),
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id),
+    status: text("status").$type<"pendiente" | "recibida" | "anulada">().notNull().default("pendiente"),
+    total: numeric("total", { precision: 14, scale: 2 }).notNull(),
+    purchaseId: integer("purchase_id").references(() => purchases.id),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    receivedAt: timestamp("received_at", { withTimezone: true }),
+  },
+  (table) => [index("purchase_orders_status_idx").on(table.status)],
+);
+
+export const purchaseOrderItems = pgTable(
+  "purchase_order_items",
+  {
+    id: serial("id").primaryKey(),
+    orderId: integer("order_id")
+      .notNull()
+      .references(() => purchaseOrders.id, { onDelete: "cascade" }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id),
+    quantity: integer("quantity").notNull(),
+    unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
+  },
+  (table) => [index("purchase_order_items_order_idx").on(table.orderId)],
+);
+
+/** Hojas del Libro de Reclamaciones virtual. */
+export const complaints = pgTable(
+  "complaints",
+  {
+    id: serial("id").primaryKey(),
+    token: text("token").notNull(),
+    kind: text("kind").$type<"reclamo" | "queja">().notNull(),
+    name: text("name").notNull(),
+    doc: text("doc").notNull(),
+    address: text("address").notNull(),
+    phone: text("phone").notNull(),
+    email: text("email").notNull(),
+    guardian: text("guardian"),
+    itemType: text("item_type").$type<"producto" | "servicio">().notNull(),
+    itemDescription: text("item_description").notNull(),
+    amount: numeric("amount", { precision: 14, scale: 2 }),
+    detail: text("detail").notNull(),
+    request: text("request").notNull(),
+    status: text("status").$type<"pendiente" | "respondido">().notNull().default("pendiente"),
+    response: text("response"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("complaints_token_unique").on(table.token)],
+);
 
 export type User = typeof users.$inferSelect;
 export type Product = typeof products.$inferSelect;
