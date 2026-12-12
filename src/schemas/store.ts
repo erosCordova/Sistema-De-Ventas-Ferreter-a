@@ -120,6 +120,11 @@ export const promotionSchema = z.object({
 
 export const promotionUpdateSchema = z.object({ active: z.boolean() });
 
+export const catalogImportSchema = z.object({
+  marginPercent: z.coerce.number().min(0, "El recargo no puede ser negativo").max(300),
+  initialStock: z.coerce.number().int("Usa un número entero").min(0).max(100_000),
+});
+
 export type OrderCreateInput = z.infer<typeof orderCreateSchema>;
 export const complaintSchema = z.object({
   kind: z.enum(["reclamo", "queja"]),

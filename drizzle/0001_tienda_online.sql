@@ -25,7 +25,13 @@ CREATE TABLE "product_listings" (
 	"product_id" integer PRIMARY KEY NOT NULL,
 	"hidden" boolean DEFAULT false NOT NULL,
 	"image_url" text,
-	"description" text
+	"description" text,
+	"family" text,
+	"variant" text,
+	"min_quantity" integer DEFAULT 1 NOT NULL,
+	"gross_price" numeric(14, 4),
+	"box_quantity" integer,
+	"box_gross_price" numeric(14, 4)
 );
 --> statement-breakpoint
 CREATE TABLE "promotions" (
@@ -80,7 +86,7 @@ CREATE TABLE "online_order_items" (
 	"name" text NOT NULL,
 	"unit" text NOT NULL,
 	"quantity" integer NOT NULL,
-	"unit_price" numeric(14, 2) NOT NULL,
+	"unit_price" numeric(14, 6) NOT NULL,
 	"line_subtotal" numeric(14, 2) NOT NULL
 );
 --> statement-breakpoint

@@ -17,6 +17,7 @@ import { useCreateSale, useProducts, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Sale } from "@/lib/types";
+import { netAt } from "@/core/list-price";
 import { computeTotals } from "@/core/money";
 import { changeDue, mailtoLink, priceWithIgv, whatsappLink } from "@/core/store";
 import {
@@ -85,7 +86,7 @@ export default function VentasPage() {
   const [detail, setDetail] = useState<Sale | null>(null);
 
   const totals = useMemo(
-    () => computeTotals(cart.reduce((acc, line) => acc + line.product.price * line.quantity, 0)),
+    () => computeTotals(cart.reduce((acc, line) => acc + netAt(line.product, line.quantity) * line.quantity, 0)),
     [cart],
   );
 
@@ -220,7 +221,7 @@ export default function VentasPage() {
                   >
                     <span className="line-clamp-2 text-sm font-semibold leading-snug">{product.name}</span>
                     <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                      <span className="font-display text-xl font-bold">{money(priceWithIgv(product.price))}</span>
+                      <span className="font-display text-xl font-bold">{money(priceWithIgv(product.net))}</span>
                       <span className={cn("text-xs", product.lowStock ? "font-semibold text-rose-600" : "text-slate-500")}>
                         {product.stock === 0 ? "Agotado" : `Stock ${product.stock}`}
                       </span>
@@ -249,7 +250,8 @@ export default function VentasPage() {
                   <li key={line.product.id} className="py-3">
                     <p className="font-semibold leading-snug">{line.product.name}</p>
                     <p className="text-sm text-slate-500">
-                      {money(priceWithIgv(line.product.price))} por {line.product.unit.toLowerCase()}
+                      {money(priceWithIgv(netAt(line.product, line.quantity)))} por {line.product.unit.toLowerCase()}
+                      {netAt(line.product, line.quantity) < line.product.net ? <span className="ml-2 font-semibold text-emerald-700">precio por caja</span> : null}
                     </p>
                     <div className="mt-2 flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
@@ -269,7 +271,7 @@ export default function VentasPage() {
                           <Plus className="h-4 w-4" />
                         </button>
                       </div>
-                      <span className="font-display text-xl font-bold">{money(priceWithIgv(line.product.price * line.quantity))}</span>
+                      <span className="font-display text-xl font-bold">{money(priceWithIgv(netAt(line.product, line.quantity) * line.quantity))}</span>
                     </div>
                   </li>
                 ))}

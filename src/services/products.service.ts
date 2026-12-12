@@ -1,8 +1,9 @@
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 import { getDb } from "@/db/client";
-import { kardexMovements, products, type Product } from "@/db/schema";
+import { kardexMovements, productListings, products, type Product } from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { badRequest, conflict, notFound } from "@/core/errors";
+import { resolveUnitPrice, type ListPriceRecord } from "@/core/list-price";
 import { round2, round4, toNumber } from "@/core/money";
 import type { ProductInput, ProductUpdateInput } from "@/schemas/product";
 
@@ -13,6 +14,10 @@ export type ProductDto = {
   category: string;
   unit: string;
   price: number;
+  /** Precio sin IGV con el que se cobra: el de lista, exacto, mientras rija. */
+  net: number;
+  boxQuantity: number | null;
+  boxNet: number | null;
   cost: number;
   stock: number;
   minStock: number;
@@ -23,7 +28,8 @@ export type ProductDto = {
   createdAt: string;
 };
 
-export function toProductDto(row: Product): ProductDto {
+export function toProductDto(row: Product, listing?: ListPriceRecord | null): ProductDto {
+  const list = resolveUnitPrice(toNumber(row.price), listing);
   const price = toNumber(row.price);
   const cost = toNumber(row.cost);
   return {
@@ -33,6 +39,9 @@ export function toProductDto(row: Product): ProductDto {
     category: row.category,
     unit: row.unit,
     price,
+    net: list.net,
+    boxQuantity: list.boxQuantity,
+    boxNet: list.boxNet,
     cost,
     stock: row.stock,
     minStock: row.minStock,
@@ -64,14 +73,15 @@ export async function listProducts(filters: ProductFilters = {}) {
   if (!filters.includeInactive) conditions.push(eq(products.active, true));
 
   const rows = await db
-    .select()
+    .select({ product: products, listing: productListings })
     .from(products)
+    .leftJoin(productListings, eq(productListings.productId, products.id))
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(asc(products.name));
 
-  const categories = [...new Set(rows.map((row) => row.category))].sort();
+  const categories = [...new Set(rows.map((row) => row.product.category))].sort();
 
-  return { data: rows.map(toProductDto), categories };
+  return { data: rows.map((row) => toProductDto(row.product, row.listing)), categories };
 }
 
 export async function getProduct(id: number): Promise<ProductDto> {

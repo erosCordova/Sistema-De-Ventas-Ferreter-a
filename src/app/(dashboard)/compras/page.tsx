@@ -128,7 +128,7 @@ function Inventory({ products }: { products: Product[] }) {
                 <TD>
                   <Badge tone={item.lowStock ? "danger" : "success"}>{item.lowStock ? "Reponer" : "Bien"}</Badge>
                 </TD>
-                <TD className="whitespace-nowrap text-right">{money(priceWithIgv(item.price))}</TD>
+                <TD className="whitespace-nowrap text-right">{money(priceWithIgv(item.net))}</TD>
               </TR>
             ))}
           </TBody>

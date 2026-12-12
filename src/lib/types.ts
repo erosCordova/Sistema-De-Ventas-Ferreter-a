@@ -24,6 +24,10 @@ export type Product = {
   category: string;
   unit: string;
   price: number;
+  /** Precio sin IGV con el que se cobra, y el precio por caja si lo tiene. */
+  net: number;
+  boxQuantity: number | null;
+  boxNet: number | null;
   cost: number;
   stock: number;
   minStock: number;

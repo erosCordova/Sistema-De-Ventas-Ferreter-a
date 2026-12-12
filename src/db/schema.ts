@@ -347,6 +347,14 @@ export const productListings = pgTable("product_listings", {
   hidden: boolean("hidden").notNull().default(false),
   imageUrl: text("image_url"),
   description: text("description"),
+  /** Agrupa las medidas de un mismo artículo en una sola ficha de la tienda. */
+  family: text("family"),
+  variant: text("variant"),
+  minQuantity: integer("min_quantity").notNull().default(1),
+  /** Precio de lista con IGV; rige mientras coincida con el precio del producto. */
+  grossPrice: numeric("gross_price", { precision: 14, scale: 4 }),
+  boxQuantity: integer("box_quantity"),
+  boxGrossPrice: numeric("box_gross_price", { precision: 14, scale: 4 }),
 });
 
 export const promotions = pgTable(
@@ -422,7 +430,7 @@ export const onlineOrderItems = pgTable(
     name: text("name").notNull(),
     unit: text("unit").notNull(),
     quantity: integer("quantity").notNull(),
-    unitPrice: numeric("unit_price", { precision: 14, scale: 2 }).notNull(),
+    unitPrice: numeric("unit_price", { precision: 14, scale: 6 }).notNull(),
     lineSubtotal: numeric("line_subtotal", { precision: 14, scale: 2 }).notNull(),
   },
   (table) => [index("online_order_items_order_idx").on(table.orderId)],

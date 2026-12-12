@@ -1,8 +1,17 @@
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { getDb, type Transaction } from "@/db/client";
-import { cashMovements, kardexMovements, products, saleItems, sales, users } from "@/db/schema";
+import {
+  cashMovements,
+  kardexMovements,
+  productListings,
+  products,
+  saleItems,
+  sales,
+  users,
+} from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { badRequest, conflict, notFound } from "@/core/errors";
+import { netAt, resolveUnitPrice } from "@/core/list-price";
 import { computeTotals, round2, round4, toNumber } from "@/core/money";
 import { rangeBounds } from "@/core/dates";
 import type { SaleInput } from "@/schemas/commerce";
@@ -211,6 +220,11 @@ export async function registerSale(
     .for("update");
 
   const byId = new Map(rows.map((row) => [row.id, row]));
+  const listings = await tx
+    .select()
+    .from(productListings)
+    .where(inArray(productListings.productId, [...quantities.keys()]));
+  const listingById = new Map(listings.map((row) => [row.productId, row]));
   const prepared: { product: typeof products.$inferSelect; quantity: number; unitPrice: number; unitCost: number; lineSubtotal: number }[] = [];
 
   for (const [productId, quantity] of quantities) {
@@ -223,7 +237,10 @@ export async function registerSale(
         { productId, available: product.stock, requested: quantity },
       );
     }
-    const unitPrice = agreedPrices.get(productId) ?? toNumber(product.price);
+    // Sin precio pactado rige el de lista, con el precio por caja si la cantidad alcanza.
+    const unitPrice =
+      agreedPrices.get(productId) ??
+      netAt(resolveUnitPrice(toNumber(product.price), listingById.get(productId)), quantity);
     prepared.push({
       product,
       quantity,
@@ -233,7 +250,8 @@ export async function registerSale(
     });
   }
 
-  const totals = computeTotals(prepared.reduce((acc, item) => acc + item.lineSubtotal, 0));
+  // Se suma sin redondear para no perder céntimos de los precios con IGV incluido.
+  const totals = computeTotals(prepared.reduce((acc, item) => acc + item.quantity * item.unitPrice, 0));
 
   const [sale] = await tx
     .insert(sales)
