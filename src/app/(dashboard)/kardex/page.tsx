@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Boxes, Receipt } from "lucide-react";
+import { Boxes } from "lucide-react";
 import { useKardex, useProducts } from "@/lib/hooks";
 import { daysAgoInput, dateTime, integer, money, todayInput } from "@/lib/format";
 import {
@@ -12,7 +12,6 @@ import {
   EmptyState,
   Input,
   PageHeader,
-  Select,
   Spinner,
   StatCard,
   TBody,
@@ -22,6 +21,7 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+import { ProductSearch } from "@/components/product-search";
 
 export default function KardexPage() {
   const productsQuery = useProducts({});
@@ -57,23 +57,15 @@ export default function KardexPage() {
       />
 
       <Card>
-        <CardHeader
-          title="Selecciona un producto"
-          description="El saldo se reconstruye desde los movimientos registrados"
-          icon={<Receipt className="h-4 w-4" />}
-        />
         <CardBody>
-          <Select
-            value={selectedId ?? ""}
-            onChange={(event) => setProductId(event.target.value ? Number(event.target.value) : null)}
-          >
-            {products.length === 0 ? <option value="">Sin productos</option> : null}
-            {products.map((product) => (
-              <option key={product.id} value={product.id}>
-                {product.sku} · {product.name} ({product.stock} {product.unit})
-              </option>
-            ))}
-          </Select>
+          <ProductSearch
+            id="kardex-producto"
+            label="Producto"
+            products={products}
+            selected={products.find((product) => product.id === selectedId)}
+            onPick={(product) => setProductId(product.id)}
+          />
+          <p className="mt-2 text-sm text-slate-500">El saldo se reconstruye desde los movimientos registrados.</p>
         </CardBody>
       </Card>
 
