@@ -470,7 +470,7 @@ export const purchaseOrders = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id),
-    status: text("status").$type<"pendiente" | "recibida" | "anulada">().notNull().default("pendiente"),
+    status: text("status").$type<"pendiente" | "parcial" | "recibida" | "anulada">().notNull().default("pendiente"),
     total: numeric("total", { precision: 14, scale: 2 }).notNull(),
     purchaseId: integer("purchase_id").references(() => purchases.id),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -490,6 +490,8 @@ export const purchaseOrderItems = pgTable(
       .notNull()
       .references(() => products.id),
     quantity: integer("quantity").notNull(),
+    /** Cuánto de lo pedido ya llegó y sumó al stock. */
+    receivedQuantity: integer("received_quantity").notNull().default(0),
     unitCost: numeric("unit_cost", { precision: 14, scale: 4 }).notNull(),
   },
   (table) => [index("purchase_order_items_order_idx").on(table.orderId)],

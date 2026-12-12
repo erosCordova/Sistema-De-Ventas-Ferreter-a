@@ -12,6 +12,7 @@ import {
   Smartphone,
   Landmark,
 } from "lucide-react";
+import { api, buildQuery } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useCreateSale, useProducts, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
@@ -41,6 +42,8 @@ import {
   Tabs,
   cn,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { salesHistoryPdf } from "@/lib/report-pdfs";
 
 type CartLine = { product: Product; quantity: number };
 
@@ -380,6 +383,19 @@ export default function VentasPage() {
             description="Filtra por fecha, cliente o estado del comprobante"
             actions={
               <div className="flex flex-wrap items-center gap-2">
+                <PdfButton
+                  filename={`ventas_${from}_a_${to}.pdf`}
+                  disabled={(salesQuery.data?.length ?? 0) === 0}
+                  build={async () =>
+                    salesHistoryPdf(
+                      await api.get<Sale[]>(
+                        `/api/sales${buildQuery({ from, to, search: historySearch || undefined, status: status || undefined, limit: 5000 })}`,
+                      ),
+                      from,
+                      to,
+                    )
+                  }
+                />
                 <Input
                   type="date"
                   value={from}

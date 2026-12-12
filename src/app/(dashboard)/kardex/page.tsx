@@ -21,6 +21,8 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { kardexPdf } from "@/lib/report-pdfs";
 import { ProductSearch } from "@/components/product-search";
 
 export default function KardexPage() {
@@ -52,6 +54,11 @@ export default function KardexPage() {
           <>
             <Input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="h-9 w-[140px]" />
             <Input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="h-9 w-[140px]" />
+            <PdfButton
+              filename={`kardex_${detail?.product.sku ?? "producto"}_${from}_a_${to}.pdf`}
+              disabled={!detail}
+              build={() => kardexPdf(detail!, from, to)}
+            />
           </>
         }
       />

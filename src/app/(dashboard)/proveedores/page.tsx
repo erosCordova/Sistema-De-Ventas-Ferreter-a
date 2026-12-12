@@ -27,6 +27,8 @@ import {
   TR,
   Table,
 } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { suppliersPdf } from "@/lib/report-pdfs";
 
 type FormState = {
   name: string;
@@ -110,12 +112,15 @@ export default function ProveedoresPage() {
         title="Proveedores"
         description="Directorio de proveedores con RUC y datos de contacto."
         actions={
-          canManage ? (
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="h-3.5 w-3.5" />
-              Nuevo proveedor
-            </Button>
-          ) : null
+          <>
+            <PdfButton size="sm" filename="proveedores.pdf" disabled={(data?.length ?? 0) === 0} build={() => suppliersPdf(data ?? [])} />
+            {canManage ? (
+              <Button size="sm" onClick={openCreate}>
+                <Plus className="h-3.5 w-3.5" />
+                Nuevo proveedor
+              </Button>
+            ) : null}
+          </>
         }
       />
 

@@ -9,6 +9,8 @@ import { date, money } from "@/lib/format";
 import type { Complaint } from "@/lib/store-types";
 import { mailtoLink, whatsappLink } from "@/core/store";
 import { Badge, Button, Card, EmptyState, Field, Modal, PageHeader, Spinner, TBody, TD, TH, THead, TR, Table, Textarea } from "@/components/ui";
+import { PdfButton } from "@/components/pdf-button";
+import { complaintsPdf } from "@/lib/report-pdfs";
 
 export default function ComplaintsPage() {
   const [openId, setOpenId] = useState<number | null>(null);
@@ -18,7 +20,11 @@ export default function ComplaintsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Reclamaciones" description="Libro de Reclamaciones virtual. La ley da 15 días hábiles para responder, sin prórroga." />
+      <PageHeader
+        title="Reclamaciones"
+        description="Libro de Reclamaciones virtual. La ley da 15 días hábiles para responder, sin prórroga."
+        actions={<PdfButton filename="reclamaciones.pdf" disabled={rows.length === 0} build={() => complaintsPdf(rows)} />}
+      />
       <Card>
         {query.isLoading ? (
           <Spinner label="Cargando hojas…" />

@@ -22,6 +22,13 @@
       "when": 1797108000000,
       "tag": "0002_proveedor_por_producto",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797113000000,
+      "tag": "0003_recepcion_de_ordenes",
+      "breakpoints": true
     }
   ]
 }
