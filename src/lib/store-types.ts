@@ -50,6 +50,13 @@ export type CatalogueProduct = {
   unit: string;
   /** Precio sin IGV, necesario para calcular igual que el servidor. */
   netPrice: number;
+  /** Desde cuántas unidades rige el precio por caja, y ese precio sin IGV. */
+  boxQuantity: number | null;
+  boxNetPrice: number | null;
+  minQuantity: number;
+  /** Las medidas de una misma familia se muestran en una sola ficha. */
+  family: string | null;
+  variant: string | null;
   available: number;
   imageUrl: string | null;
   description: string | null;

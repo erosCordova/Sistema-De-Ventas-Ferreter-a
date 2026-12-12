@@ -2,7 +2,8 @@
  * Reglas puras de la tienda en línea. Las usan el servidor y el navegador,
  * así el total que ve el cliente es el mismo que se cobra.
  */
-import { computeTotals, round2 } from "./money";
+import { netAt } from "./list-price";
+import { computeTotals, round2, round6 } from "./money";
 
 export const ORDER_STATUSES = [
   "nuevo",
@@ -65,7 +66,20 @@ export function priceWithIgv(netPrice: number): number {
   return computeTotals(netPrice).total;
 }
 
-export type PriceLine = { productId: number; quantity: number; netPrice: number };
+export type PriceLine = {
+  productId: number;
+  quantity: number;
+  netPrice: number;
+  /** Precio por caja, si lo tiene: rige desde `boxQuantity` unidades. */
+  boxQuantity?: number | null;
+  boxNetPrice?: number | null;
+};
+
+const lineNet = (line: PriceLine) =>
+  netAt(
+    { net: line.netPrice, boxQuantity: line.boxQuantity ?? null, boxNet: line.boxNetPrice ?? null },
+    line.quantity,
+  );
 
 export type PricingOptions = {
   deliveryType: DeliveryType;
@@ -91,7 +105,7 @@ export function priceOrder(lines: PriceLine[], options: PricingOptions): Pricing
   const percent = Math.min(Math.max(options.percent ?? 0, 0), 90);
 
   const priced = lines.map((line) => {
-    const unitPrice = round2(line.netPrice * (1 - percent / 100));
+    const unitPrice = round6(lineNet(line) * (1 - percent / 100));
     return {
       productId: line.productId,
       quantity: line.quantity,
@@ -100,9 +114,10 @@ export function priceOrder(lines: PriceLine[], options: PricingOptions): Pricing
     };
   });
 
-  const totals = computeTotals(priced.reduce((sum, line) => sum + line.lineSubtotal, 0));
+  // Se suma sin redondear para no perder céntimos de los precios con IGV incluido.
+  const totals = computeTotals(priced.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0));
   const listTotals = computeTotals(
-    lines.reduce((sum, line) => sum + round2(line.netPrice * line.quantity), 0),
+    lines.reduce((sum, line) => sum + lineNet(line) * line.quantity, 0),
   );
 
   const reachesFree =

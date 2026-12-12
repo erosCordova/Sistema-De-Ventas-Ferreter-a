@@ -1,5 +1,5 @@
 {
-  "id": "5c1d91a6-c8ae-4d7d-9f67-e5ea8e6026e5",
+  "id": "2ac53d01-d95b-4933-8fd8-de7af38b7e46",
   "prevId": "e45af0ce-a5f7-4405-bf2e-8f73dc894bc5",
   "version": "7",
   "dialect": "postgresql",
@@ -1382,6 +1382,43 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "family": {
+          "name": "family",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "variant": {
+          "name": "variant",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_quantity": {
+          "name": "min_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "gross_price": {
+          "name": "gross_price",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "box_quantity": {
+          "name": "box_quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "box_gross_price": {
+          "name": "box_gross_price",
+          "type": "numeric(14, 4)",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -1793,7 +1830,7 @@
         },
         "unit_price": {
           "name": "unit_price",
-          "type": "numeric(14, 2)",
+          "type": "numeric(14, 6)",
           "primaryKey": false,
           "notNull": true
         },

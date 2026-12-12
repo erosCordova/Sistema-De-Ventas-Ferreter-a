@@ -6,6 +6,7 @@ import { ExternalLink } from "lucide-react";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
+import { priceWithIgv } from "@/core/store";
 import { date, money } from "@/lib/format";
 import type { Listing, Promotion, StoreSettings } from "@/lib/store-types";
 import {
@@ -189,6 +190,8 @@ function Listings() {
   );
 
   return (
+    <div className="space-y-4">
+    <SupplierCatalog />
     <Card>
       <CardHeader
         title="Catálogo publicado"
@@ -217,7 +220,7 @@ function Listings() {
                     <p className="text-xs text-slate-800">{item.name}</p>
                     <p className="text-xs text-slate-400">{item.sku}</p>
                   </TD>
-                  <TD className="text-right text-xs">{money(item.price * 1.18)}</TD>
+                  <TD className="text-right text-xs">{money(priceWithIgv(item.price))}</TD>
                   <TD className="text-right text-xs">{item.stock}</TD>
                   <TD className="text-right text-xs">{item.reserved}</TD>
                   <TD>
@@ -235,6 +238,62 @@ function Listings() {
         )}
       </CardBody>
       {editing ? <ListingDialog key={editing.productId} item={editing} onClose={() => setEditing(null)} /> : null}
+    </Card>
+    </div>
+  );
+}
+
+/** Botón de carga de las listas del proveedor; desaparece cuando ya están todas. */
+function SupplierCatalog() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const queryClient = useQueryClient();
+  const [margin, setMargin] = useState("0");
+  const [stock, setStock] = useState("0");
+  const status = useQuery({
+    queryKey: ["catalog-import"],
+    queryFn: () => api.get<{ total: number; loaded: number }>("/api/store-admin/catalog-import"),
+    enabled: can("admin"),
+  });
+  const load = useMutation({
+    mutationFn: () =>
+      api.post<{ created: number; skipped: number }>("/api/store-admin/catalog-import", {
+        marginPercent: Number(margin) || 0,
+        initialStock: Number(stock) || 0,
+      }),
+    onSuccess: async (result) => {
+      toast.success(`${result.created} productos cargados`);
+      await queryClient.invalidateQueries();
+    },
+    onError: (error) => toast.error("No se pudo cargar el catálogo", error.message),
+  });
+
+  if (!status.data || status.data.loaded >= status.data.total) return null;
+  const pending = status.data.total - status.data.loaded;
+
+  return (
+    <Card>
+      <CardHeader
+        title="Cargar las listas de FADINFER"
+        description={`${pending} productos por cargar, con su foto, medidas y precio por caja. Los que ya existen no se tocan.`}
+      />
+      <CardBody>
+        <form
+          className="grid items-start gap-3 sm:grid-cols-[1fr_1fr_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            load.mutate();
+          }}
+        >
+          <Field label="Recargo sobre la lista (%)" hint="0 = precios tal cual">
+            <Input type="number" min={0} max={300} step="0.5" value={margin} onChange={(event) => setMargin(event.target.value)} />
+          </Field>
+          <Field label="Stock inicial de cada producto" hint="0 = se ven agotados">
+            <Input type="number" min={0} step="1" value={stock} onChange={(event) => setStock(event.target.value)} />
+          </Field>
+          <Button type="submit" size="lg" className="sm:mt-6" loading={load.isPending}>Cargar productos</Button>
+        </form>
+      </CardBody>
     </Card>
   );
 }

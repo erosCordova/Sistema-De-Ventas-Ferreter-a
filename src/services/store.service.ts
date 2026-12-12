@@ -11,6 +11,8 @@ import {
 } from "@/db/schema";
 import { badRequest, conflict, notFound } from "@/core/errors";
 import { endOfDay, parseDay } from "@/core/dates";
+import { catalogImage } from "@/core/catalog/images";
+import { resolveUnitPrice } from "@/core/list-price";
 import { round2, toNumber } from "@/core/money";
 import { OPEN_STATUSES } from "@/core/store";
 import type { ListingInput, PromotionInput, StoreSettingsInput } from "@/schemas/store";
@@ -122,24 +124,32 @@ export async function getCatalogue(): Promise<Catalogue> {
     .from(products)
     .leftJoin(productListings, eq(productListings.productId, products.id))
     .where(eq(products.active, true))
-    .orderBy(asc(products.name));
+    .orderBy(asc(products.id));
   const reserved = await reservedByProduct(db);
 
   const list = rows
     .filter((row) => !row.listing?.hidden && toNumber(row.product.price) > 0)
-    .map(({ product, listing }) => ({
-      id: product.id,
-      name: product.name,
-      category: product.category,
-      unit: product.unit,
-      netPrice: toNumber(product.price),
-      available: Math.min(
-        Math.max(product.stock - (reserved.get(product.id) ?? 0), 0),
-        MAX_PUBLIC_STOCK,
-      ),
-      imageUrl: listing?.imageUrl || null,
-      description: listing?.description || null,
-    }));
+    .map(({ product, listing }) => {
+      const price = resolveUnitPrice(toNumber(product.price), listing);
+      return {
+        id: product.id,
+        name: product.name,
+        category: product.category,
+        unit: product.unit,
+        netPrice: price.net,
+        boxQuantity: price.boxQuantity,
+        boxNetPrice: price.boxNet,
+        minQuantity: listing?.minQuantity ?? 1,
+        family: listing?.family ?? null,
+        variant: listing?.variant ?? null,
+        available: Math.min(
+          Math.max(product.stock - (reserved.get(product.id) ?? 0), 0),
+          MAX_PUBLIC_STOCK,
+        ),
+        imageUrl: listing?.imageUrl || catalogImage(listing?.family ?? null, product.sku),
+        description: listing?.description || null,
+      };
+    });
 
   return {
     store: settings,
@@ -162,7 +172,7 @@ export async function listListings(): Promise<Listing[]> {
     sku: product.sku,
     name: product.name,
     category: product.category,
-    price: toNumber(product.price),
+    price: resolveUnitPrice(toNumber(product.price), listing).net,
     stock: product.stock,
     reserved: reserved.get(product.id) ?? 0,
     active: product.active,

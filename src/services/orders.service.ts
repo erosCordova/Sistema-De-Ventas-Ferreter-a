@@ -13,6 +13,7 @@ import {
 } from "@/db/schema";
 import type { SessionUser } from "@/core/auth";
 import { AppError, badRequest, conflict, notFound } from "@/core/errors";
+import { resolveUnitPrice } from "@/core/list-price";
 import { round2, toNumber } from "@/core/money";
 import {
   ACTION_RESULT,
@@ -79,17 +80,17 @@ export async function createOrder(input: OrderCreateInput): Promise<OrderReceipt
       .where(inArray(products.id, ids))
       .orderBy(asc(products.id))
       .for("update");
-    const hidden = await tx
-      .select({ productId: productListings.productId })
+    const listings = await tx
+      .select()
       .from(productListings)
-      .where(and(inArray(productListings.productId, ids), eq(productListings.hidden, true)));
-    const hiddenIds = new Set(hidden.map((row) => row.productId));
+      .where(inArray(productListings.productId, ids));
+    const listingById = new Map(listings.map((row) => [row.productId, row]));
     const reserved = await reservedByProduct(tx);
     const byId = new Map(rows.map((row) => [row.id, row]));
 
     const lines = [...quantities].map(([productId, quantity]) => {
       const product = byId.get(productId);
-      if (!product || !product.active || hiddenIds.has(productId) || toNumber(product.price) <= 0) {
+      if (!product || !product.active || listingById.get(productId)?.hidden || toNumber(product.price) <= 0) {
         throw conflict("Un producto de tu carrito ya no está disponible", { productId });
       }
       const available = Math.max(product.stock - (reserved.get(productId) ?? 0), 0);
@@ -99,7 +100,20 @@ export async function createOrder(input: OrderCreateInput): Promise<OrderReceipt
           { productId, available },
         );
       }
-      return { productId, quantity, netPrice: toNumber(product.price), product };
+      const listing = listingById.get(productId);
+      const minimum = listing?.minQuantity ?? 1;
+      if (quantity < minimum) {
+        throw badRequest(`${product.name} se vende desde ${minimum} ${product.unit.toLowerCase()}`, { productId, minimum });
+      }
+      const price = resolveUnitPrice(toNumber(product.price), listing);
+      return {
+        productId,
+        quantity,
+        netPrice: price.net,
+        boxQuantity: price.boxQuantity,
+        boxNetPrice: price.boxNet,
+        product,
+      };
     });
 
     const promo = input.promoCode
@@ -189,7 +203,7 @@ async function loadItems(orderIds: number[]): Promise<Map<number, OrderItem[]>> 
       name: row.name,
       unit: row.unit,
       quantity: row.quantity,
-      amount: priceWithIgv(toNumber(row.lineSubtotal)),
+      amount: priceWithIgv(toNumber(row.unitPrice) * row.quantity),
     });
     map.set(row.orderId, list);
   }
