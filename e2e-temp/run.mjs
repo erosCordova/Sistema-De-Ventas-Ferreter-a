@@ -248,8 +248,8 @@ await step("buscador de productos en la orden de compra", async () => {
   const search = desk.getByRole("combobox", { name: "Agregar producto" });
   await search.click();
   await search.fill("arandela 1/4");
-  await desk.getByRole("option").first().waitFor();
-  console.log("coincidencias:", await desk.getByRole("option").count());
+  await desk.getByRole("listbox").getByRole("option").first().waitFor();
+  console.log("coincidencias:", await desk.getByRole("listbox").getByRole("option").count());
   await search.scrollIntoViewIfNeeded();
   await shot(desk, "18-buscador");
   await search.press("Enter");
@@ -259,7 +259,7 @@ await step("buscador de productos en la orden de compra", async () => {
   await desk.keyboard.press("Enter");
   assert((await desk.evaluate(() => document.activeElement?.id)) === "buscar-producto", "Enter debe volver al buscador");
   await desk.keyboard.type("chipboard 4x40");
-  await desk.getByRole("option").first().waitFor();
+  await desk.getByRole("listbox").getByRole("option").first().waitFor();
   await desk.keyboard.press("ArrowDown");
   await desk.keyboard.press("Enter");
   await desk.waitForFunction(() => document.querySelectorAll("input[id^=cantidad-]").length === 2);
@@ -270,9 +270,9 @@ await step("buscador de productos en la orden de compra", async () => {
   await search.blur();
   await search.click();
   await desk.getByRole("button", { name: "Tarugos y anclajes" }).click();
-  await desk.getByRole("option").first().waitFor();
+  await desk.getByRole("listbox").getByRole("option").first().waitFor();
   await shot(desk, "19-categoria");
-  await desk.getByRole("option").first().click();
+  await desk.getByRole("listbox").getByRole("option").first().click();
   await desk.waitForFunction(() => document.querySelectorAll("input[id^=cantidad-]").length === 3);
   await desk.getByRole("button", { name: /^Quitar / }).last().click();
   await desk.getByLabel("Proveedor").selectOption({ label: "Proveedor de prueba" });
@@ -286,7 +286,7 @@ await step("buscador de productos en el kardex y en celular", async () => {
   const search = desk.getByRole("combobox", { name: "Producto" });
   await search.click();
   await search.fill("arandela pesada 1/2");
-  await desk.getByRole("option").first().click();
+  await desk.getByRole("listbox").getByRole("option").first().click();
   assert((await search.inputValue()).startsWith("Arandela plana pesada"), await search.inputValue());
   await desk.getByText("Saldo inicial").first().waitFor();
   await shot(desk, "21-kardex");
@@ -296,7 +296,7 @@ await step("buscador de productos en el kardex y en celular", async () => {
   await add.scrollIntoViewIfNeeded();
   await add.click();
   await add.fill("arandela");
-  await desk.getByRole("option").first().waitFor();
+  await desk.getByRole("listbox").getByRole("option").first().waitFor();
   await shot(desk, "22-buscador-cel");
   const box = await desk.getByRole("listbox").boundingBox();
   assert(box && box.x >= 0 && box.x + box.width <= 390, `la lista se sale de la pantalla: ${JSON.stringify(box)}`);
