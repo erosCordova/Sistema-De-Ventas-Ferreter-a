@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
   Banknote,
   CreditCard,
@@ -18,6 +19,7 @@ import { useCreateSale, useProducts, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
 import type { PaymentMethod, Product, Sale } from "@/lib/types";
+import type { PublicReceipt } from "@/lib/store-types";
 import { netAt } from "@/core/list-price";
 import { computeTotals } from "@/core/money";
 import { changeDue, mailtoLink, priceWithIgv, whatsappLink } from "@/core/store";
@@ -43,7 +45,8 @@ import {
   cn,
 } from "@/components/ui";
 import { PdfButton } from "@/components/pdf-button";
-import { salesHistoryPdf } from "@/lib/report-pdfs";
+import { downloadPdf, sharePdf, useCanSharePdf } from "@/lib/pdf-download";
+import { receiptPdf, salesHistoryPdf } from "@/lib/report-pdfs";
 
 type CartLine = { product: Product; quantity: number };
 
@@ -535,6 +538,12 @@ function SendReceipt({ sale }: { sale: Sale }) {
   const toast = useToast();
   const [contact, setContact] = useState("");
   const isEmail = contact.includes("@");
+  const canShare = useCanSharePdf();
+  const receipt = useQuery({
+    queryKey: ["public-receipt", sale.receiptToken],
+    queryFn: () => api.get<PublicReceipt>(`/api/store/receipts/${encodeURIComponent(sale.receiptToken)}`),
+  });
+  const filename = `nota-de-venta-${sale.number ?? sale.id}.pdf`;
   const link = `${window.location.origin}/tienda/comprobante/${sale.receiptToken}`;
   const text = [
     `Nota de venta ${sale.number ?? ""}`,
@@ -566,6 +575,33 @@ function SendReceipt({ sale }: { sale: Sale }) {
         >
           {isEmail ? "Enviar por correo" : "Enviar por WhatsApp"}
         </a>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={!receipt.data}
+          onClick={() => receipt.data && downloadPdf(filename, receiptPdf(receipt.data))}
+        >
+          Descargar PDF
+        </Button>
+        {canShare ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={!receipt.data}
+            onClick={() => {
+              if (!receipt.data) return;
+              sharePdf(filename, receiptPdf(receipt.data)).catch(() =>
+                toast.error("No se pudo compartir", "Usa «Descargar PDF» y adjunta el archivo en el chat."),
+              );
+            }}
+          >
+            Enviar el PDF
+          </Button>
+        ) : null}
       </div>
       <div className="flex flex-wrap gap-4 font-medium">
         <a className="text-acero-700 hover:underline" href={link} target="_blank" rel="noreferrer">Abrir comprobante</a>
