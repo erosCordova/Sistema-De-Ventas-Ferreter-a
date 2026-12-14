@@ -116,12 +116,7 @@ await step("iniciar sesión", async () => {
 
 await step("vender y descargar la nota de venta en PDF", async () => {
   await desk.goto(`${BASE}/ventas`, { timeout: 120_000 });
-  const search = desk.getByPlaceholder("Escanea el código o escribe el producto");
-  for (const sku of ["PR-001", "PR-002"]) {
-    await search.fill(sku);
-    await desk.getByText(sku).first().waitFor();
-    await search.press("Enter");
-  }
+  for (const name of [/Autorroscante drywall/, /Perno hexagonal/]) await desk.getByRole("button", { name }).first().click();
   await desk.getByRole("button", { name: "Registrar venta" }).click();
   await dialog().getByText("Venta V-000001 registrada").waitFor();
   const button = dialog().getByRole("button", { name: "Descargar PDF" });
