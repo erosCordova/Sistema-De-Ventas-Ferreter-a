@@ -14,6 +14,11 @@ export function setSession(token: string, user: SessionUser): void {
   window.localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
+export function replaceToken(token: string): void {
+  if (typeof window === "undefined") return;
+  window.localStorage.setItem(TOKEN_KEY, token);
+}
+
 export function getStoredUser(): SessionUser | null {
   if (typeof window === "undefined") return null;
   const raw = window.localStorage.getItem(USER_KEY);

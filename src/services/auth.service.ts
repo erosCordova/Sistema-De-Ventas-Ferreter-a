@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import { users } from "@/db/schema";
-import { hashPassword, signToken, verifyPassword, type SessionUser } from "@/core/auth";
+import { hashPassword, passwordStamp, signToken, verifyPassword, type SessionUser } from "@/core/auth";
 import { unauthorized, conflict, notFound } from "@/core/errors";
 import type { LoginInput, UserCreateInput, UserUpdateInput } from "@/schemas/user";
 
@@ -25,23 +25,34 @@ function toUserDto(row: typeof users.$inferSelect): UserDto {
   };
 }
 
+type UserRow = typeof users.$inferSelect;
+
+function tokenFor(user: UserRow): Promise<string> {
+  const session: SessionUser = { id: user.id, name: user.name, email: user.email, role: user.role };
+  return signToken(session, passwordStamp(user.passwordHash));
+}
+
+/** Se compara contra esto cuando el correo no existe, para tardar lo mismo que si existiera. */
+let decoy: Promise<string> | null = null;
+const decoyHash = () => (decoy ??= hashPassword("cuenta-inexistente"));
+
 export async function login(input: LoginInput) {
   const db = await getDb();
   const [user] = await db.select().from(users).where(eq(users.email, input.email)).limit(1);
 
-  if (!user || !(await verifyPassword(input.password, user.passwordHash))) {
-    throw unauthorized("Correo o contraseña incorrectos");
-  }
+  const matches = await verifyPassword(input.password, user?.passwordHash ?? (await decoyHash()));
+  if (!user || !matches) throw unauthorized("Correo o contraseña incorrectos");
   if (!user.active) throw unauthorized("Tu cuenta está desactivada");
 
-  const session: SessionUser = {
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-  };
+  return { token: await tokenFor(user), user: toUserDto(user) };
+}
 
-  return { token: await signToken(session), user: toUserDto(user) };
+/** Sesión nueva para quien acaba de cambiar su propia contraseña. */
+export async function issueToken(id: number): Promise<string> {
+  const db = await getDb();
+  const [user] = await db.select().from(users).where(eq(users.id, id));
+  if (!user || !user.active) throw unauthorized();
+  return tokenFor(user);
 }
 
 export async function listUsers(): Promise<UserDto[]> {
@@ -74,8 +85,12 @@ export async function updateUser(id: number, input: UserUpdateInput): Promise<Us
   const [current] = await db.select().from(users).where(eq(users.id, id));
   if (!current) throw notFound("Usuario no encontrado");
 
-  if (current.role === "admin" && (input.role && input.role !== "admin" || input.active === false)) {
-    const admins = await db.select({ id: users.id }).from(users).where(eq(users.role, "admin"));
+  const demoted = input.role !== undefined && input.role !== "admin";
+  if (current.role === "admin" && current.active && (demoted || input.active === false)) {
+    const admins = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.role, "admin"), eq(users.active, true)));
     if (admins.length <= 1) throw conflict("Debe existir al menos un administrador activo");
   }
 
@@ -93,10 +108,14 @@ export async function updateUser(id: number, input: UserUpdateInput): Promise<Us
   return toUserDto(updated);
 }
 
-/** Revalida la sesión contra la base de datos (usuario activo y rol vigente). */
-export async function getSessionUser(id: number): Promise<UserDto> {
+/**
+ * Revalida la sesión contra la base de datos: usuario activo, rol vigente y,
+ * si llega la huella del token, que la contraseña no haya cambiado desde entonces.
+ */
+export async function getSessionUser(id: number, stamp?: string): Promise<UserDto> {
   const db = await getDb();
   const [user] = await db.select().from(users).where(eq(users.id, id));
   if (!user || !user.active) throw unauthorized();
+  if (stamp !== undefined && stamp !== passwordStamp(user.passwordHash)) throw unauthorized();
   return toUserDto(user);
 }

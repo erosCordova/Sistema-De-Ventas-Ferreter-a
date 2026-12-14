@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import bcrypt from "bcryptjs";
 import { env } from "./env";
@@ -22,8 +23,13 @@ export async function verifyPassword(plain: string, hash: string): Promise<boole
   return bcrypt.compare(plain, hash);
 }
 
-export async function signToken(user: SessionUser): Promise<string> {
-  return new SignJWT({ name: user.name, email: user.email, role: user.role })
+/** Huella de la contraseña vigente: cambiarla deja sin efecto las sesiones anteriores. */
+export function passwordStamp(passwordHash: string): string {
+  return createHmac("sha256", env.jwtSecret).update(`sesion:v1:${passwordHash}`).digest("base64url").slice(0, 22);
+}
+
+export async function signToken(user: SessionUser, stamp: string): Promise<string> {
+  return new SignJWT({ name: user.name, email: user.email, role: user.role, pv: stamp })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(String(user.id))
     .setIssuer(env.jwtIssuer)
@@ -32,9 +38,9 @@ export async function signToken(user: SessionUser): Promise<string> {
     .sign(secret);
 }
 
-export async function verifyToken(token: string): Promise<SessionUser> {
+export async function verifyToken(token: string): Promise<SessionUser & { stamp: string }> {
   try {
-    const { payload } = await jwtVerify(token, secret, { issuer: env.jwtIssuer });
+    const { payload } = await jwtVerify(token, secret, { issuer: env.jwtIssuer, algorithms: ["HS256"] });
     const id = Number(payload.sub);
     const role = payload.role as Role;
     if (!Number.isInteger(id) || !role) throw new Error("payload incompleto");
@@ -43,6 +49,7 @@ export async function verifyToken(token: string): Promise<SessionUser> {
       name: String(payload.name ?? ""),
       email: String(payload.email ?? ""),
       role,
+      stamp: String(payload.pv ?? ""),
     };
   } catch {
     throw unauthorized();
