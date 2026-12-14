@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { ArrowLeftRight, CheckCircle2, RotateCcw } from "lucide-react";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import { useCreateReturn, usePurchases, useReturns, useSales } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
 import { daysAgoInput, dateTime, money, METHOD_LABELS, todayInput } from "@/lib/format";
@@ -35,9 +36,12 @@ type Draft = { productId: number; name: string; sku: string; max: number; quanti
 
 export default function DevolucionesPage() {
   const toast = useToast();
+  const { can } = useAuth();
+  const canReturnSales = can("admin", "vendedor");
+  const canReturnPurchases = can("admin", "almacenero");
   const [tab, setTab] = useState<"nueva" | "historial">("nueva");
 
-  const [type, setType] = useState<"venta" | "compra">("venta");
+  const [type, setType] = useState<"venta" | "compra">(canReturnSales ? "venta" : "compra");
   const [from, setFrom] = useState(daysAgoInput(29));
   const [to, setTo] = useState(todayInput());
   const [referenceId, setReferenceId] = useState<number | "">("");
@@ -159,8 +163,8 @@ export default function DevolucionesPage() {
                       setDraft([]);
                     }}
                   >
-                    <option value="venta">Devolución de venta</option>
-                    <option value="compra">Devolución a proveedor</option>
+                    {canReturnSales ? <option value="venta">Devolución de venta</option> : null}
+                    {canReturnPurchases ? <option value="compra">Devolución a proveedor</option> : null}
                   </Select>
                 </Field>
                 <Field label="Desde">

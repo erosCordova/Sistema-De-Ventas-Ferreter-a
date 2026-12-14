@@ -63,7 +63,8 @@ export async function apiFetch<T>(path: string, options: RequestOptions = {}): P
 
   if (!response.ok) {
     const error = (payload as { error?: { message?: string; code?: string; details?: unknown } })?.error;
-    if (response.status === 401) clearSession();
+    // Una respuesta atrasada de una sesión anterior no debe cerrar la actual.
+    if (response.status === 401 && token === getToken()) clearSession();
     throw new ApiError(
       error?.message ?? `Error ${response.status}`,
       response.status,

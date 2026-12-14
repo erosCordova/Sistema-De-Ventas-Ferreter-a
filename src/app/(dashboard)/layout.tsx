@@ -42,7 +42,7 @@ const NAV = [
   { href: "/compras", label: "Inventario y compras", icon: ClipboardList, roles: ALL },
   { href: "/proveedores", label: "Proveedores", icon: Truck, roles: ALL },
   { href: "/devoluciones", label: "Devoluciones", icon: ArrowLeftRight, roles: ALL },
-  { href: "/caja", label: "Movimientos de caja", icon: Wallet, roles: ALL },
+  { href: "/caja", label: "Movimientos de caja", icon: Wallet, roles: ["admin", "vendedor"] },
   { href: "/kardex", label: "Kardex", icon: Receipt, roles: ALL },
   { href: "/reclamaciones", label: "Reclamaciones", icon: MessageSquareWarning, roles: ["admin", "vendedor"] },
   { href: "/tienda-online", label: "Ajustes de la tienda", icon: Settings, roles: ["admin", "almacenero"] },

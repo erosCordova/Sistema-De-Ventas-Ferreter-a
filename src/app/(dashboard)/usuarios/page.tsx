@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Pencil, Plus, ShieldCheck, Users } from "lucide-react";
 import { useCreateUser, useUpdateUser, useUsers } from "@/lib/hooks";
 import { useToast } from "@/components/toast";
+import { newPasswordSchema } from "@/schemas/user";
 import { date, ROLE_LABELS } from "@/lib/format";
 import type { Role, UserAccount } from "@/lib/types";
 import {
@@ -75,9 +76,12 @@ export default function UsuariosPage() {
       toast.error("Correo inválido");
       return;
     }
-    if (!editing && form.password.length < 6) {
-      toast.error("La contraseña debe tener al menos 6 caracteres");
-      return;
+    if (!editing || form.password) {
+      const password = newPasswordSchema.safeParse(form.password);
+      if (!password.success) {
+        toast.error("Elige otra contraseña", password.error.issues[0]?.message);
+        return;
+      }
     }
 
     try {
@@ -211,10 +215,11 @@ export default function UsuariosPage() {
           </Field>
           <Field
             label={editing ? "Nueva contraseña" : "Contraseña"}
-            hint={editing ? "dejar vacío para no cambiar" : "mínimo 6 caracteres"}
+            hint={editing ? "vacío: no cambia. Nueva: 8 o más, letras y números" : "8 o más, con letras y números"}
           >
             <Input
               type="password"
+              autoComplete="new-password"
               value={form.password}
               onChange={(event) => setForm({ ...form, password: event.target.value })}
               placeholder="••••••••"

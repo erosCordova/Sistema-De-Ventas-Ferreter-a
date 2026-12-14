@@ -31,6 +31,8 @@ import { findPromotion, getSettings, reservedByProduct } from "./store.service";
 
 /** Pedidos sin atender que puede acumular un mismo celular. */
 const MAX_PENDING_PER_PHONE = 3;
+/** Pedidos sin atender en total: cada uno puede traer una foto y la base gratuita es pequeña. */
+const MAX_PENDING_TOTAL = 60;
 /** Freno global contra envíos automatizados: pedidos en 10 minutos. */
 const MAX_ORDERS_PER_WINDOW = 30;
 const WINDOW_MS = 10 * 60 * 1000;
@@ -58,6 +60,13 @@ export async function createOrder(input: OrderCreateInput): Promise<OrderReceipt
       .where(and(eq(onlineOrders.customerPhone, input.customerPhone), eq(onlineOrders.status, "nuevo")));
     if ((pending?.total ?? 0) >= MAX_PENDING_PER_PHONE) {
       throw conflict("Ya tienes pedidos por confirmar. Escríbenos antes de hacer otro.");
+    }
+    const [unattended] = await tx
+      .select({ total: count() })
+      .from(onlineOrders)
+      .where(eq(onlineOrders.status, "nuevo"));
+    if ((unattended?.total ?? 0) >= MAX_PENDING_TOTAL) {
+      throw new AppError(429, "Tenemos muchos pedidos por confirmar. Escríbenos por WhatsApp.", "demasiadas_solicitudes");
     }
     const [recent] = await tx
       .select({ total: count() })
