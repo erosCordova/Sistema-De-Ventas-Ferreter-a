@@ -1,12 +1,18 @@
+"use client";
+
 import Link from "next/link";
 import { whatsappLink } from "@/core/store";
 import { round2 } from "@/core/money";
 import { METHOD_LABELS, dateTime, money } from "@/lib/format";
+import { downloadPdf, sharePdf, useCanSharePdf } from "@/lib/pdf-download";
+import { receiptPdf } from "@/lib/report-pdfs";
 import type { PublicReceipt } from "@/lib/store-types";
 
 export function ReceiptView({ receipt }: { receipt: PublicReceipt }) {
   const { store } = receipt;
   const voided = receipt.status === "anulada";
+  const canShare = useCanSharePdf();
+  const filename = `nota-de-venta-${receipt.number}.pdf`;
 
   return (
     <div className="t-order">
@@ -54,7 +60,11 @@ export function ReceiptView({ receipt }: { receipt: PublicReceipt }) {
       </section>
 
       <div className="t-actions">
-        <button type="button" className="t-primary" onClick={() => window.print()}>Imprimir o guardar en PDF</button>
+        <button type="button" className="t-primary" onClick={() => downloadPdf(filename, receiptPdf(receipt))}>Descargar PDF</button>
+        {canShare ? (
+          <button type="button" className="t-secondary" onClick={() => void sharePdf(filename, receiptPdf(receipt))}>Enviar el PDF</button>
+        ) : null}
+        <button type="button" className="t-secondary" onClick={() => window.print()}>Imprimir</button>
         {store.whatsapp ? (
           <a className="t-secondary" href={whatsappLink(store.whatsapp, `Hola, consulto por mi nota de venta ${receipt.number}`)} target="_blank" rel="noreferrer">Escribir a la tienda</a>
         ) : null}

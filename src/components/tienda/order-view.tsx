@@ -1,6 +1,10 @@
+"use client";
+
 import Link from "next/link";
 import { PAYMENT_LABELS, mailtoLink, statusLabel, whatsappLink, type OrderStatus } from "@/core/store";
 import { date, dateTime, money } from "@/lib/format";
+import { downloadPdf, sharePdf, useCanSharePdf } from "@/lib/pdf-download";
+import { orderReceiptPdf } from "@/lib/report-pdfs";
 import type { PublicOrder } from "@/lib/store-types";
 import { CheckIcon } from "./icons";
 
@@ -26,6 +30,8 @@ export function OrderView({ order, url }: { order: PublicOrder; url: string }) {
     { status: "entregado", at: order.deliveredAt },
   ];
   const message = `Nota de venta del pedido ${order.number} de ${order.store.storeName}: ${url}`;
+  const canShare = useCanSharePdf();
+  const filename = order.saleNumber ? `nota-de-venta-${order.saleNumber}.pdf` : `pedido-${order.number}.pdf`;
   const current = order.status === "entregado" ? -1 : steps.reduce((last, step, index) => (step.at ? index : last), 0);
 
   return (
@@ -78,7 +84,11 @@ export function OrderView({ order, url }: { order: PublicOrder; url: string }) {
       <div className="t-actions">
         <a className="t-whatsapp" href={whatsappLink("", message)} target="_blank" rel="noreferrer">Recibir nota de venta por WhatsApp</a>
         <a className="t-secondary" href={mailtoLink("", `Pedido ${order.number}`, message)}>Recibirla por correo</a>
-        <button type="button" className="t-secondary" onClick={() => window.print()}>Imprimir o guardar en PDF</button>
+        <button type="button" className="t-secondary" onClick={() => downloadPdf(filename, orderReceiptPdf(order))}>Descargar PDF</button>
+        {canShare ? (
+          <button type="button" className="t-secondary" onClick={() => void sharePdf(filename, orderReceiptPdf(order))}>Enviar el PDF</button>
+        ) : null}
+        <button type="button" className="t-secondary" onClick={() => window.print()}>Imprimir</button>
         {order.store.whatsapp ? (
           <a className="t-secondary" href={whatsappLink(order.store.whatsapp, `Hola, consulto por mi pedido ${order.number}`)} target="_blank" rel="noreferrer">Escribir a la tienda</a>
         ) : null}

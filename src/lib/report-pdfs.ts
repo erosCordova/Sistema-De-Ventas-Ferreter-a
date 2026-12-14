@@ -3,7 +3,7 @@ import type { PdfColumn, PdfReport, PdfSection } from "@/core/pdf";
 import { computeTotals, round2 } from "@/core/money";
 import { PAYMENT_LABELS, priceWithIgv, statusLabel } from "@/core/store";
 import { METHOD_LABELS, date, dateTime, integer, money, percent } from "@/lib/format";
-import type { AdminOrder, Complaint, PurchaseOrder } from "@/lib/store-types";
+import type { AdminOrder, Complaint, PublicOrder, PublicReceipt, PurchaseOrder } from "@/lib/store-types";
 import type {
   BusinessReturn,
   CashMovement,
@@ -465,6 +465,75 @@ export function complaintsPdf(complaints: Complaint[]): PdfReport {
         ]),
         empty: "No hay reclamaciones.",
       },
+    ],
+  };
+}
+
+const NOT_LEGAL = "Documento interno. No es boleta ni factura electrónica y no tiene validez ante la SUNAT.";
+const docLabel = (doc: string) => (doc.length === 11 ? "RUC" : "DNI");
+const RECEIPT_COLUMNS = [right("Cant.", 1), left("Producto", 6), left("Unidad", 1.6), right("Importe", 1.8)];
+
+/** La nota de venta que se le entrega o envía al cliente. */
+export function receiptPdf(receipt: PublicReceipt): PdfReport {
+  const { store } = receipt;
+  const address = [store.businessName, store.ruc ? `RUC ${store.ruc}` : "", store.businessAddress].filter(Boolean).join(", ");
+  return {
+    business: store.storeName,
+    title: `Nota de venta ${receipt.number}`,
+    meta: [
+      address,
+      `Fecha: ${dateTime(receipt.createdAt)}`,
+      `Cliente: ${receipt.customerName}`,
+      receipt.customerDoc ? `${docLabel(receipt.customerDoc)}: ${receipt.customerDoc}` : "",
+      `Pago: ${method(receipt.method)}`,
+      receipt.orderNumber ? `Pedido en línea: ${receipt.orderNumber}` : "",
+      receipt.status === "anulada" ? "ANULADA: la compra fue devuelta por completo." : "",
+    ].filter(Boolean),
+    sections: [
+      {
+        kind: "table",
+        columns: RECEIPT_COLUMNS,
+        rows: receipt.lines.map((line) => [integer(line.quantity), line.name, line.unit, money(line.amount)]),
+        totals: [
+          ["Op. gravada", money(receipt.subtotal)],
+          ["IGV 18 %", money(receipt.igv)],
+          ...(receipt.deliveryFee > 0 ? [["Delivery", money(receipt.deliveryFee)] as [string, string]] : []),
+          ["Total", money(round2(receipt.total + receipt.deliveryFee))],
+          ...(receipt.refunded > 0 ? [["Devuelto", money(receipt.refunded)] as [string, string]] : []),
+        ],
+      },
+      { kind: "text", text: NOT_LEGAL },
+    ],
+  };
+}
+
+/** El mismo documento desde la página donde el cliente sigue su pedido. */
+export function orderReceiptPdf(order: PublicOrder): PdfReport {
+  return {
+    business: order.store.storeName,
+    title: order.saleNumber ? `Nota de venta ${order.saleNumber}` : `Pedido ${order.number}`,
+    meta: [
+      `${order.saleNumber ? `Pedido ${order.number} · ` : "Estado: "}${statusLabel(order.status, order.deliveryType)}`,
+      `Fecha: ${dateTime(order.createdAt)}`,
+      `Cliente: ${order.customerName}`,
+      order.customerDoc ? `${docLabel(order.customerDoc)}: ${order.customerDoc}` : "",
+      `Pago: ${PAYMENT_LABELS[order.paymentMethod]}`,
+    ].filter(Boolean),
+    sections: [
+      {
+        kind: "table",
+        columns: RECEIPT_COLUMNS,
+        rows: order.items.map((item) => [integer(item.quantity), item.name, item.unit, money(item.amount)]),
+        totals: [
+          ...(order.discount > 0 ? [["Descuento aplicado", money(order.discount)] as [string, string]] : []),
+          ...(order.deliveryType === "delivery"
+            ? [["Delivery", order.deliveryFee === 0 ? "Gratis" : money(order.deliveryFee)] as [string, string]]
+            : []),
+          ["Total", money(order.total)],
+          ["IGV incluido", money(order.igv)],
+        ],
+      },
+      { kind: "text", text: NOT_LEGAL },
     ],
   };
 }

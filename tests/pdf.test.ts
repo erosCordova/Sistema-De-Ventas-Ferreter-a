@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { buildPdf, toWinAnsi } from "@/core/pdf";
-import { purchaseOrderPdf } from "@/lib/report-pdfs";
+import { money } from "@/lib/format";
+import { orderReceiptPdf, purchaseOrderPdf, receiptPdf } from "@/lib/report-pdfs";
 
 const read = (bytes: Uint8Array) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
 
@@ -52,5 +53,69 @@ describe("reportes en PDF", () => {
     expect(file).toContain("(Cemento)");
     expect(file).toContain("Cerrada con faltantes");
     expect(file).toContain("(No lleg\xf3)");
+  });
+
+  it("arma la nota de venta que se envía al cliente, sin presentarla como boleta", () => {
+    const file = read(
+      buildPdf(
+        receiptPdf({
+          number: "V-000007",
+          createdAt: "2026-12-13T15:00:00.000Z",
+          customerName: "Rosa Quispe",
+          customerDoc: "45678912",
+          method: "efectivo",
+          status: "completada",
+          lines: [{ name: "Cemento", unit: "BOL", quantity: 2, amount: 57 }],
+          subtotal: 48.31,
+          igv: 8.69,
+          total: 57,
+          deliveryFee: 8,
+          orderNumber: null,
+          refunded: 0,
+          store: { storeName: "Mi Ferretería", businessName: "", ruc: "", businessAddress: "", whatsapp: "" },
+        }),
+      ),
+    );
+    expect(file).toContain("(Nota de venta V-000007)");
+    expect(file).toContain("DNI: 45678912");
+    expect(file).toContain(`(${toWinAnsi(money(65))})`);
+    expect(file).toContain("No es boleta ni factura");
+    expect(file).not.toContain("RUC ");
+  });
+
+  it("usa los importes del pedido en línea", () => {
+    const file = read(
+      buildPdf(
+        orderReceiptPdf({
+          number: "P-000001",
+          status: "entregado",
+          customerName: "Eros",
+          customerDoc: null,
+          receiptType: "boleta",
+          deliveryType: "delivery",
+          paymentMethod: "contraentrega",
+          items: [{ productId: 1, name: "Cemento", unit: "BOL", quantity: 3, amount: 581 }],
+          itemsTotal: 581,
+          igv: 88.63,
+          discount: 0,
+          deliveryFee: 0,
+          total: 581,
+          cashTendered: null,
+          saleNumber: "V-000001",
+          createdAt: "2026-12-12T15:00:00.000Z",
+          confirmedAt: null,
+          preparedAt: null,
+          dispatchedAt: null,
+          deliveredAt: null,
+          cancelledAt: null,
+          cancelReason: null,
+          store: { storeName: "Mi Ferretería", whatsapp: "", pickupAddress: "" },
+        }),
+      ),
+    );
+    expect(file).toContain("(Nota de venta V-000001)");
+    expect(file).toContain("(Gratis)");
+    expect(file).toContain(`(${toWinAnsi(money(581))})`);
+    expect(file).toContain("No es boleta ni factura");
   });
 });
