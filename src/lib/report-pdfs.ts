@@ -513,7 +513,7 @@ export function orderReceiptPdf(order: PublicOrder): PdfReport {
     business: order.store.storeName,
     title: order.saleNumber ? `Nota de venta ${order.saleNumber}` : `Pedido ${order.number}`,
     meta: [
-      `Pedido ${order.number} · ${statusLabel(order.status, order.deliveryType)}`,
+      `${order.saleNumber ? `Pedido ${order.number} · ` : "Estado: "}${statusLabel(order.status, order.deliveryType)}`,
       `Fecha: ${dateTime(order.createdAt)}`,
       `Cliente: ${order.customerName}`,
       order.customerDoc ? `${docLabel(order.customerDoc)}: ${order.customerDoc}` : "",
