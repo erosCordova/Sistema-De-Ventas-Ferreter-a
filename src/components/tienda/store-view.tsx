@@ -1,7 +1,8 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Marquee } from "@/components/fx/effects";
+import { PortalCanvas } from "@/components/fx/portal-canvas";
 import { netAt } from "@/core/list-price";
 import { priceOrder, priceWithIgv, whatsappLink } from "@/core/store";
 import { money } from "@/lib/format";
@@ -9,7 +10,7 @@ import type { Catalogue, CatalogueProduct, Promo } from "@/lib/store-types";
 import type { Cart } from "./cart";
 import { Checkout, emptyForm, type CheckoutForm } from "./checkout";
 import { Huincha } from "./huincha";
-import { BackIcon, BookIcon, CloseIcon, ProductArt } from "./icons";
+import { BackIcon, CartIcon, CloseIcon, ProductArt, SearchIcon } from "./icons";
 import { StoreFooter, StoreHeader } from "./shell";
 
 const normalize = (value: string) =>
@@ -95,8 +96,8 @@ function ProductCard({ title, products, cart, onQuantity }: { title: string; pro
           <ProductArt category={product.category} />
         )}
       </div>
-      <h3>{title}</h3>
       <p className="t-family">{product.category}</p>
+      <h3>{title}</h3>
       {product.description ? <p className="t-desc">{product.description}</p> : null}
       {products.length > 1 ? (
         <label className="t-size">
@@ -133,8 +134,7 @@ function ProductCard({ title, products, cart, onQuantity }: { title: string; pro
           <Stepper key={product.id} product={product} quantity={quantity} onQuantity={onQuantity} />
         ) : (
           <button type="button" className="t-add" disabled={soldOut} aria-label={`Agregar ${product.name}`} onClick={() => onQuantity(product.id, product.minQuantity)}>
-            <span className="t-add-plus" aria-hidden="true">+</span>
-            <span className="t-add-text" aria-hidden="true">Agregar</span>
+            {soldOut ? "Agotado" : "Agregar"}
           </button>
         )}
       </div>
@@ -154,6 +154,29 @@ function groupProducts(products: CatalogueProduct[]) {
     else groups.set(key, { key, title: product.family ?? product.name, products: [product] });
   }
   return [...groups.values()];
+}
+
+type Order = "destacado" | "menor" | "mayor" | "nombre";
+
+type Group = ReturnType<typeof groupProducts>[number];
+
+const lowestPrice = (group: Group) => Math.min(...group.products.map((product) => product.netPrice));
+
+function sortGroups(groups: Group[], order: Order) {
+  if (order === "destacado") return groups;
+  return [...groups].sort((a, b) => {
+    if (order === "nombre") return a.title.localeCompare(b.title, "es");
+    return order === "menor" ? lowestPrice(a) - lowestPrice(b) : lowestPrice(b) - lowestPrice(a);
+  });
+}
+
+/** Algunos productos repartidos por el catálogo para la cinta de la portada. */
+function tickerItems(products: CatalogueProduct[]) {
+  const step = Math.max(1, Math.floor(products.length / 14));
+  return products
+    .filter((_, index) => index % step === 0)
+    .slice(0, 14)
+    .map((product) => `${product.name} — ${money(priceWithIgv(product.netPrice))}`);
 }
 
 function paymentPhrase(store: Catalogue["store"]): string {
@@ -212,6 +235,9 @@ export function StoreView({
   const [drawer, setDrawer] = useState<"carrito" | "datos" | null>(startInCart ? "carrito" : null);
   const [form, setForm] = useState<CheckoutForm>(() => emptyForm(store));
   const [promo, setPromo] = useState<Promo | null>(null);
+  const [order, setOrder] = useState<Order>("destacado");
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const catalogRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!drawer) return;
@@ -254,7 +280,19 @@ export function StoreView({
     const text = normalize(`${product.name} ${product.category}`);
     return words.every((word) => text.includes(word));
   });
-  const groups = groupProducts(visible);
+  const groups = sortGroups(
+    groupProducts(visible).filter((group) => !onlyAvailable || group.products.some((product) => limitOf(product) > 0)),
+    order,
+  );
+
+  function goToCatalog() {
+    catalogRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function searchFromCover(event: FormEvent) {
+    event.preventDefault();
+    goToCatalog();
+  }
 
   async function submit() {
     await onSubmit({
@@ -282,16 +320,14 @@ export function StoreView({
     );
   }
 
+  const payment = paymentPhrase(store);
   const promise = [
+    store.deliveryEnabled ? "Pide hoy y recíbelo en tu obra." : "Pide en línea y recoge en la tienda.",
     store.deliveryEnabled && store.freeDeliveryFrom > 0 ? `Delivery gratis desde ${money(store.freeDeliveryFrom)}.` : "",
-    paymentPhrase(store),
+    payment,
   ].filter(Boolean).join(" ");
 
-  const categoryButtons = ["", ...categories].map((item) => (
-    <button key={item} type="button" className={category === item ? "is-on" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>
-      {item || "Todo"}
-    </button>
-  ));
+  const count = `${groups.length} ${groups.length === 1 ? "producto" : "productos"}`;
 
   const cartPanel = (
     <>
@@ -309,26 +345,77 @@ export function StoreView({
 
   return (
     <>
-      <StoreHeader name={store.storeName} active="/tienda" search={search} onSearch={setSearch} onCart={() => setDrawer("carrito")} />
+      <StoreHeader name={store.storeName} active="/tienda" onCart={() => setDrawer("carrito")} />
 
-      <div className="t-wrap t-layout">
-        <nav className="t-rail" aria-label="Categorías">
-          {categoryButtons}
-          <Link href="/tienda/reclamaciones" className="t-rail-book">
-            <BookIcon /> Libro de Reclamaciones
-          </Link>
-        </nav>
+      <section className="t-portal">
+        <div className="t-portal-art aurora">
+          <div><PortalCanvas intensity={0.9} /></div>
+        </div>
+        <div className="t-portal-shade vignette" />
 
-        <main>
-          <nav className="t-cats" aria-label="Categorías">{categoryButtons}</nav>
-          {!needle && !category ? (
-            <section className="t-hero">
-              <h1>{store.deliveryEnabled ? "Pide hoy y recíbelo en tu obra" : "Pide en línea y recoge en la tienda"}</h1>
-              <p>{promise}</p>
-            </section>
-          ) : (
-            <h1 className="t-results">{needle ? `Resultados para «${search.trim()}»` : category}</h1>
-          )}
+        <div className="t-portal-body">
+          <p className="t-label">{store.storeName}</p>
+          <h1>
+            <span>Ferretería</span>
+            <span className="outline-text">en línea</span>
+          </h1>
+          <p className="t-lede">{promise}</p>
+
+          <form className="t-search is-cover" role="search" onSubmit={searchFromCover}>
+            <SearchIcon />
+            <input type="search" aria-label="Buscar productos" placeholder="Busca pernos, tornillos, tarugos" value={search} onChange={(event) => setSearch(event.target.value)} />
+            {needle ? <button type="submit" className="t-link">Ver {count}</button> : null}
+          </form>
+
+          <div className="t-portal-actions">
+            <button type="button" className="t-primary" onClick={goToCatalog}>Ver el catálogo</button>
+            {store.whatsapp ? (
+              <a className="t-secondary" href={whatsappLink(store.whatsapp, "Hola, quiero hacer un pedido")} target="_blank" rel="noreferrer">WhatsApp</a>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="t-ticker">
+          <Marquee items={tickerItems(products)} seconds={90} />
+        </div>
+      </section>
+
+      <main className="t-catalog" ref={catalogRef}>
+        <div className="t-toolbar">
+          <div className="t-wrap">
+            <nav className="t-cats" aria-label="Categorías">
+              {["", ...categories].map((item) => (
+                <button key={item} type="button" className={category === item ? "is-on" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>
+                  {item || "Todo"}
+                </button>
+              ))}
+            </nav>
+            <label className="t-search">
+              <SearchIcon />
+              <input type="search" aria-label="Buscar en el catálogo" placeholder="Buscar en el catálogo" value={search} onChange={(event) => setSearch(event.target.value)} />
+            </label>
+          </div>
+        </div>
+
+        <div className="t-wrap">
+          <div className="t-results">
+            <div>
+              <p className="t-label">{needle ? `Resultados para «${search.trim()}»` : category || "Catálogo"}</p>
+              <h2>{count}</h2>
+            </div>
+            <div className="t-filters">
+              <select aria-label="Ordenar productos" value={order} onChange={(event) => setOrder(event.target.value as Order)}>
+                <option value="destacado">Destacados</option>
+                <option value="menor">Precio: menor a mayor</option>
+                <option value="mayor">Precio: mayor a menor</option>
+                <option value="nombre">Nombre: A a Z</option>
+              </select>
+              <button type="button" className="t-toggle" aria-pressed={onlyAvailable} onClick={() => setOnlyAvailable((value) => !value)}>
+                Solo en stock
+              </button>
+            </div>
+          </div>
+
           {groups.length === 0 ? (
             <p className="t-note">
               {products.length === 0 ? "Aún no hay productos publicados." : "No encontramos ese producto. Prueba con otra palabra."}
@@ -345,15 +432,47 @@ export function StoreView({
               ¿No encuentras algo? <a href={whatsappLink(store.whatsapp, "Hola, estoy buscando un producto")}>Pregúntanos por WhatsApp</a>
             </p>
           ) : null}
-        </main>
 
-        <aside className="t-aside" aria-label="Tu carrito">
-          <h2>Tu carrito</h2>
-          {cartPanel}
-        </aside>
-      </div>
+          <section className="t-trust t-reveal" aria-label="Cómo comprar">
+            <div>
+              <h3>{store.deliveryEnabled ? "Delivery o recojo" : "Recojo en tienda"}</h3>
+              <p>
+                {store.deliveryEnabled
+                  ? `Te lo llevamos a la obra o lo recoges en la tienda.${store.freeDeliveryFrom > 0 ? ` El delivery es gratis desde ${money(store.freeDeliveryFrom)}.` : ""}`
+                  : "Haz tu pedido en línea y pasa a recogerlo."}
+              </p>
+            </div>
+            <div>
+              <h3>Paga como prefieras</h3>
+              <p>{payment || "Coordinamos el pago contigo al confirmar el pedido."}</p>
+            </div>
+            <div>
+              <h3>Sigue tu pedido</h3>
+              <p>Cada pedido tiene su propio enlace para ver en qué va, sin crear una cuenta.</p>
+            </div>
+          </section>
+        </div>
+      </main>
 
       <StoreFooter store={store} />
+
+      <div className="t-float">
+        {units > 0 ? (
+          <div className="t-float-note">
+            <Huincha store={store} itemsTotal={pricing.itemsTotal} />
+          </div>
+        ) : null}
+        <button type="button" className="t-float-button" aria-label={`Ver carrito, ${units} productos, ${money(pricing.itemsTotal)}`} onClick={() => setDrawer("carrito")}>
+          <CartIcon />
+          Carrito
+          {units > 0 ? (
+            <>
+              <span className="t-count">{units}</span>
+              <strong>{money(pricing.itemsTotal)}</strong>
+            </>
+          ) : null}
+        </button>
+      </div>
 
       {units > 0 ? (
         <div className="t-bar">

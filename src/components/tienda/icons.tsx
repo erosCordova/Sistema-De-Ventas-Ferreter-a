@@ -52,8 +52,8 @@ const ART: { match: RegExp; art: ReactNode }[] = [
     match: /cement|construc|agregad|ladrill/,
     art: (
       <>
-        <path d="M20 12h40l-3 6 4 46-5 6H24l-5-6 4-46z" fill="#C9D2DC" />
-        <path d="M22 32h36v20H21z" fill="#FFC400" />
+        <path d="M20 12h40l-3 6 4 46-5 6H24l-5-6 4-46z" fill="#343755" />
+        <path d="M22 32h36v20H21z" fill="#9AA1F2" />
         <path d="M28 40h24M32 46h16" />
       </>
     ),
@@ -62,8 +62,8 @@ const ART: { match: RegExp; art: ReactNode }[] = [
     match: /gasfit|tub|agua|plomer|sanitar|griferi/,
     art: (
       <>
-        <path d="M12 56L56 12l12 12-44 44z" fill="#FFFFFF" />
-        <path d="M8 60l12 12 8-8-12-12zM52 16l12 12 8-8L60 8z" fill="#C9D2DC" />
+        <path d="M12 56L56 12l12 12-44 44z" fill="#23243A" />
+        <path d="M8 60l12 12 8-8-12-12zM52 16l12 12 8-8L60 8z" fill="#343755" />
       </>
     ),
   },
@@ -72,8 +72,8 @@ const ART: { match: RegExp; art: ReactNode }[] = [
     match: /herramient|martill|manual/,
     art: (
       <>
-        <path d="M34 30l9 6-24 36-9-6z" fill="#FFC400" />
-        <path d="M30 14l8-6 30 20-8 13-9-6-4 5-12-8 3-6-8-3z" fill="#C9D2DC" />
+        <path d="M34 30l9 6-24 36-9-6z" fill="#9AA1F2" />
+        <path d="M30 14l8-6 30 20-8 13-9-6-4 5-12-8 3-6-8-3z" fill="#343755" />
       </>
     ),
   },
@@ -81,7 +81,7 @@ const ART: { match: RegExp; art: ReactNode }[] = [
     match: /electr|ilumin|foco|cable/,
     art: (
       <>
-        <path d="M40 8c-13 0-22 10-22 22 0 9 10 14 11 24h22c1-10 11-15 11-24 0-12-9-22-22-22z" fill="#FFF1B8" />
+        <path d="M40 8c-13 0-22 10-22 22 0 9 10 14 11 24h22c1-10 11-15 11-24 0-12-9-22-22-22z" fill="#23243A" />
         <path d="M30 60h20M31 66h18M35 72h10M33 34l7 8 7-8" />
       </>
     ),
@@ -90,8 +90,8 @@ const ART: { match: RegExp; art: ReactNode }[] = [
     match: /pintur|barniz|acabad/,
     art: (
       <>
-        <path d="M18 26h44l-4 44H22z" fill="#C9D2DC" />
-        <path d="M20 40h40l-1.5 18h-37z" fill="#FFC400" />
+        <path d="M18 26h44l-4 44H22z" fill="#343755" />
+        <path d="M20 40h40l-1.5 18h-37z" fill="#9AA1F2" />
         <path d="M18 26c0-22 44-22 44 0" />
       </>
     ),
@@ -103,11 +103,11 @@ export function ProductArt({ category }: { category: string }) {
   const key = category.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const found = ART.find((item) => item.match.test(key));
   return (
-    <svg viewBox="0 0 80 80" fill="none" stroke="#16324F" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true" className="t-art">
+    <svg viewBox="0 0 80 80" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinejoin="round" aria-hidden="true" className="t-art">
       {found?.art ?? (
         <>
-          <path d="M40 10l26 15v30L40 70 14 55V25z" fill="#C9D2DC" />
-          <circle cx="40" cy="40" r="12" fill="#FFC400" />
+          <path d="M40 10l26 15v30L40 70 14 55V25z" fill="#343755" />
+          <circle cx="40" cy="40" r="12" fill="#9AA1F2" />
         </>
       )}
     </svg>

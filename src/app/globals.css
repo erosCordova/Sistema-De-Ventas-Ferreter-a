@@ -1,50 +1,70 @@
 @import "tailwindcss";
 
-/* Paleta de la propuesta: acero para la estructura, amarillo huincha para la acción. */
+/*
+ * Estilo "noche": negro, líneas finas, letra geométrica y botones redondos.
+ *
+ * Las páginas del panel usan los nombres de color de siempre (slate, acero,
+ * huincha...). Aquí cada nombre apunta a su tono nocturno, así que
+ * `text-slate-900` es el texto principal (blanco) y `bg-white` es la superficie
+ * de una tarjeta. `text-white` sigue siendo blanco.
+ */
 @theme {
-  --color-acero-50: #eef3f8;
-  --color-acero-100: #dbe5ef;
-  --color-acero-200: #c3d3e3;
-  --color-acero-300: #9db6cf;
-  --color-acero-400: #7e9bbb;
-  --color-acero-500: #3f6690;
-  --color-acero-600: #24466b;
-  --color-acero-700: #16324f;
-  --color-acero-800: #102840;
-  --color-acero-900: #0b1c2d;
+  --background-color-white: #0b0b0f;
 
-  --color-huincha-100: #fff2c2;
-  --color-huincha-300: #ffd84d;
-  --color-huincha-400: #ffc400;
-  --color-huincha-500: #e6b000;
+  --color-slate-50: rgb(255 255 255 / 0.04);
+  --color-slate-100: rgb(255 255 255 / 0.08);
+  --color-slate-200: rgb(255 255 255 / 0.14);
+  --color-slate-300: rgb(255 255 255 / 0.28);
+  --color-slate-400: #8a8a95;
+  --color-slate-500: #a2a2ad;
+  --color-slate-600: #c6c6c6;
+  --color-slate-700: #d8d8e0;
+  --color-slate-800: #ececf2;
+  --color-slate-900: #ffffff;
 
-  --color-slate-50: #f6f8fa;
-  --color-slate-100: #eef1f4;
-  --color-slate-200: #e3e9ef;
-  --color-slate-300: #c5ced8;
-  --color-slate-400: #6b7884;
-  --color-slate-500: #52606d;
-  --color-slate-600: #46535f;
-  --color-slate-700: #2f3c48;
-  --color-slate-800: #1c2833;
-  --color-slate-900: #14202b;
+  /* Violeta crepúsculo: fondos; en texto y bordes se usa su versión clara. */
+  --color-acero-50: rgb(154 161 242 / 0.1);
+  --color-acero-100: rgb(154 161 242 / 0.18);
+  --color-acero-200: rgb(154 161 242 / 0.28);
+  --color-acero-400: #9aa1f2;
+  --color-acero-500: #9aa1f2;
+  --color-acero-600: #454a72;
+  --color-acero-700: #343755;
+  --color-acero-800: #262842;
+  --color-acero-900: #000000;
+  --text-color-acero-100: #e4e5fb;
+  --text-color-acero-200: #a2a2ad;
+  --text-color-acero-600: #b9bef7;
+  --text-color-acero-700: #c3c7ff;
+  --text-color-acero-800: #d5d8ff;
+  --border-color-acero-600: rgb(255 255 255 / 0.14);
+  --border-color-acero-700: rgb(255 255 255 / 0.5);
 
-  --color-emerald-50: #e8f5ee;
-  --color-emerald-200: #b3dcc5;
-  --color-emerald-600: #127a45;
-  --color-emerald-700: #0f6a3c;
-  --color-emerald-800: #0c5430;
+  /* Halo: el color de la acción principal (con texto negro). */
+  --color-huincha-100: rgb(154 161 242 / 0.18);
+  --color-huincha-300: #ffffff;
+  --color-huincha-400: #9aa1f2;
+  --color-huincha-500: #7c84e8;
 
-  --color-rose-50: #fdedec;
-  --color-rose-200: #f5bdba;
-  --color-rose-600: #b3261e;
-  --color-rose-700: #93201a;
+  --color-emerald-50: rgb(143 227 255 / 0.1);
+  --color-emerald-200: rgb(143 227 255 / 0.35);
+  --color-emerald-600: #8fe3ff;
+  --color-emerald-700: #8fe3ff;
+  --color-emerald-800: #b5ecff;
 
-  --color-amber-50: #fff6dd;
-  --color-amber-200: #ffe08a;
-  --color-amber-300: #ffd24d;
-  --color-amber-700: #8a4b00;
-  --color-amber-900: #6b3a00;
+  --color-rose-50: rgb(255 128 128 / 0.12);
+  --color-rose-200: rgb(255 128 128 / 0.4);
+  --color-rose-600: #ff9d9d;
+  --color-rose-700: #ffb3b3;
+
+  --color-amber-50: rgb(255 122 217 / 0.09);
+  --color-amber-200: rgb(255 122 217 / 0.35);
+  --color-amber-300: rgb(255 122 217 / 0.45);
+  --color-amber-700: #ff9be2;
+  --color-amber-900: #ffb8ea;
+
+  --radius-lg: 0.3125rem;
+  --radius-xl: 0.75rem;
 
   --text-xs: 0.8125rem;
   --text-xs--line-height: 1.45;
@@ -53,19 +73,24 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-barlow-semi), var(--font-barlow), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  --font-display: var(--font-grotesk), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: dark;
 }
 
 @layer base {
   html,
   body {
     height: 100%;
+    background-color: #000;
   }
 
   body {
-    background-color: var(--color-slate-100);
-    color: var(--color-slate-900);
+    color: #fff;
     -webkit-font-smoothing: antialiased;
     font-variant-numeric: tabular-nums;
   }
@@ -86,22 +111,215 @@
     outline: 3px solid var(--color-acero-500);
     outline-offset: 2px;
   }
+
+  ::selection {
+    background: #343755;
+    color: #fff;
+  }
 }
 
-/* Franja de huincha métrica: la firma visual de la tienda. */
-.huincha-top {
-  position: relative;
-  overflow: hidden;
-  padding-top: 2.5rem;
+/* Título en mayúsculas apretadas y su versión solo contorno. */
+.display-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 0.95;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
 }
 
-.huincha-top::before {
+.outline-text {
+  color: transparent;
+  -webkit-text-stroke: 1px rgb(255 255 255 / 0.55);
+}
+
+.micro-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1.5;
+  text-transform: uppercase;
+}
+
+.aurora {
+  background:
+    radial-gradient(58% 46% at 12% 6%, rgb(143 227 255 / 0.16), transparent 62%),
+    radial-gradient(46% 40% at 82% 12%, rgb(255 122 217 / 0.12), transparent 64%),
+    radial-gradient(70% 60% at 50% 50%, rgb(52 55 85 / 0.5), transparent 70%);
+}
+
+.vignette {
+  background: radial-gradient(120% 90% at 50% 40%, transparent 30%, rgb(0 0 0 / 0.86) 78%, #000 100%);
+}
+
+/* ------------------------------------------------------------ Movimiento */
+
+.fx-portal {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@property --fx-load {
+  syntax: "<integer>";
+  initial-value: 0;
+  inherits: false;
+}
+
+.fx-loader {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #000;
+  color: #fff;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  animation: fx-loader-out 0.4s ease 1s forwards;
+}
+
+.fx-loader-word {
+  font-size: clamp(2rem, 10vw, 7rem);
+  animation: fx-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-loader-count {
+  counter-reset: fx-load var(--fx-load);
+  font-size: clamp(3rem, 16vw, 11rem);
+  font-variant-numeric: tabular-nums;
+  animation: fx-count 0.95s linear forwards;
+}
+
+.fx-loader-count::after {
+  content: counter(fx-load, decimal-leading-zero);
+}
+
+.fx-loader-bar {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: #fff;
+  transform-origin: left;
+  animation: fx-bar 0.95s linear both;
+}
+
+@keyframes fx-loader-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes fx-up {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes fx-count {
+  to {
+    --fx-load: 100;
+  }
+}
+
+@keyframes fx-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.fx-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 180;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: difference;
+}
+
+.fx-cursor[data-state="on"],
+.fx-cursor[data-state="hot"] {
+  opacity: 1;
+}
+
+.fx-cursor::before {
   content: "";
   position: absolute;
-  inset: 0 0 auto;
-  height: 14px;
-  background: repeating-linear-gradient(90deg, var(--color-slate-900) 0 1px, transparent 1px 12px) left bottom / 100% 7px
-    no-repeat, var(--color-huincha-400);
+  top: -17px;
+  left: -17px;
+  width: 34px;
+  height: 34px;
+  border: 1px solid rgb(255 255 255 / 0.6);
+  border-radius: 50%;
+  transition:
+    width 0.3s ease,
+    height 0.3s ease,
+    top 0.3s ease,
+    left 0.3s ease,
+    background-color 0.3s ease;
+}
+
+.fx-cursor[data-state="hot"]::before {
+  top: -29px;
+  left: -29px;
+  width: 58px;
+  height: 58px;
+  background: rgb(255 255 255 / 0.12);
+}
+
+.fx-marquee {
+  display: flex;
+  overflow: hidden;
+}
+
+.fx-track {
+  display: flex;
+  width: max-content;
+  animation: fx-slide linear infinite;
+}
+
+.fx-track ul {
+  display: flex;
+  flex: none;
+  list-style: none;
+}
+
+.fx-track li {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.fx-track li::after {
+  content: "·";
+  padding: 0 1.5rem;
+  opacity: 0.4;
+}
+
+.fx-track.is-reverse {
+  animation-direction: reverse;
+}
+
+.fx-marquee:hover .fx-track {
+  animation-play-state: paused;
+}
+
+@keyframes fx-slide {
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes appear {
@@ -115,13 +333,56 @@
   animation: appear 0.2s ease-out both;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-fade-in {
-    animation: none;
+@media (pointer: coarse) {
+  .fx-cursor {
+    display: none;
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .fx-track {
+    animation: none;
+  }
+
+  .fx-loader,
+  .fx-cursor {
+    display: none;
+  }
+}
+
+/* En papel todo vuelve a negro sobre blanco. */
 @media print {
+  :root {
+    color-scheme: light;
+    --background-color-white: #fff;
+    --color-slate-50: #f6f6f6;
+    --color-slate-100: #eee;
+    --color-slate-200: #ccc;
+    --color-slate-300: #aaa;
+    --color-slate-400: #555;
+    --color-slate-500: #444;
+    --color-slate-600: #333;
+    --color-slate-700: #222;
+    --color-slate-800: #111;
+    --color-slate-900: #000;
+    --color-white: #000;
+    --color-emerald-600: #000;
+    --color-emerald-700: #000;
+    --color-rose-600: #000;
+    --color-amber-700: #000;
+    --color-amber-900: #000;
+    --text-color-acero-700: #000;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+
+  .fx-loader,
+  .fx-cursor,
   .no-print {
     display: none !important;
   }
