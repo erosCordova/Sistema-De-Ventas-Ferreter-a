@@ -75,7 +75,7 @@ async function visit(page, path) {
 let supplierId;
 let productId;
 const users = {};
-const voucherPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhWmeUQAAAABJRU5ErkJggg==";
+const voucherPng = "iVBORw0KGgoAAAANSUhEUgAAAHgAAADICAIAAACszLLwAAABy0lEQVR4Xu3QQQ3AIADAwDEvGMQJjgki6OvOQJOONffHe//7BJfREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpidMToiNERoyNGR4yOGB0xOmJ0xOiI0RGjI0ZHjI4YHTE6YnTE6IjREaMjRkeMjhgdMTpyAKcmArhs5183AAAAAElFTkSuQmCC";
 
 await step("datos de prueba", async () => {
   token = (await api("/api/auth/login", { method: "POST", body: { email: "admin@kardex.pe", password: "admin123456" } })).data.token;
@@ -132,7 +132,13 @@ await step("un cliente pide y adjunta su constancia", async () => {
   await shop.locator("button.t-primary:visible", { hasText: "Continuar al pago" }).click();
   await shop.locator('label:visible, button:visible', { hasText: "Yape" }).first().click();
   await shop.locator('input[type="file"]').setInputFiles({ name: "constancia.png", mimeType: "image/png", buffer: Buffer.from(voucherPng, "base64") });
-  await shop.getByAltText("Constancia adjunta").waitFor();
+  try {
+    await shop.getByAltText("Constancia adjunta").waitFor({ timeout: 15_000 });
+  } catch (error) {
+    await shot(shop, "0-fallo-constancia");
+    console.log("DETALLE| archivos:", await shop.locator('input[type="file"]').count(), "| avisos:", (await shop.locator('[role="alert"], .t-error').allTextContents()).join(" / "));
+    throw error;
+  }
   await shot(shop, "1-constancia");
   await visit(shop, "/tienda/nosotros");
   await visit(shop, "/tienda/reclamaciones");
