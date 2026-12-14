@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "./zod";
 
 export const supplierSchema = z.object({
   name: z.string().trim().min(3, "Mínimo 3 caracteres").max(140),
