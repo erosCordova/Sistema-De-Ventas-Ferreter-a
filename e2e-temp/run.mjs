@@ -129,8 +129,8 @@ await step("un cliente pide y adjunta su constancia", async () => {
   await visit(shop, "/tienda");
   await shop.getByRole("button", { name: "Agregar Autorroscante drywall 6 x 1 pulgada" }).click();
   await shop.locator("button.t-bar-button").click();
-  await shop.locator("button.t-primary", { hasText: /Continuar|Pedir|Siguiente|Completar/ }).first().click();
-  await shop.locator('input[type="radio"][value="yape"], label:has-text("Yape")').first().click();
+  await shop.locator("button.t-primary:visible", { hasText: "Continuar al pago" }).click();
+  await shop.locator('label:visible, button:visible', { hasText: "Yape" }).first().click();
   await shop.locator('input[type="file"]').setInputFiles({ name: "constancia.png", mimeType: "image/png", buffer: Buffer.from(voucherPng, "base64") });
   await shop.getByAltText("Constancia adjunta").waitFor();
   await shot(shop, "1-constancia");
