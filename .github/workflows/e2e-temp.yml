@@ -8,6 +8,14 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: solo-para-pruebas
+          POSTGRES_DB: kardex
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -15,10 +23,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Fallas conocidas en las librerías
+        run: npm audit --omit=dev --json > /tmp/audit.json || true; node -e 'const a=require("/tmp/audit.json"); for (const v of Object.values(a.vulnerabilities||{})) console.log("LIBRERIA|"+v.name+"|"+v.severity+"|directa="+v.isDirect+"|rango="+v.range+"|arreglo="+JSON.stringify(v.fixAvailable)+"|"+v.via.map(x=>typeof x==="string"?x:x.title+" "+x.url).join("; "))'
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
-      - name: Arrancar la app con base de prueba
+      - name: Arrancar la app como en producción
         run: |
-          PGLITE_DIR=/tmp/pg KARDEX_SEED_DEMO=false INITIAL_ADMIN_EMAIL=admin@kardex.pe INITIAL_ADMIN_PASSWORD=admin123456 npx next dev -p 3100 > /tmp/next.log 2>&1 &
+          export DATABASE_URL=postgresql://postgres:solo-para-pruebas@localhost:5432/kardex
+          export JWT_SECRET=$(openssl rand -base64 32)
+          export INITIAL_ADMIN_EMAIL=admin@kardex.pe INITIAL_ADMIN_PASSWORD=admin123456
+          npm run build
+          npx next start -p 3100 > /tmp/next.log 2>&1 &
           for i in $(seq 1 90); do curl -fs "http://localhost:3100/api/health?full=1" | grep -q '"status":"ok"' && break; sleep 2; done
       - run: node e2e-temp/run.mjs
       - if: always()
