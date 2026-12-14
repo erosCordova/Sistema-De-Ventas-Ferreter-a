@@ -118,7 +118,7 @@ await step("vender y descargar la nota de venta en PDF", async () => {
   await desk.goto(`${BASE}/ventas`, { timeout: 120_000 });
   for (const name of [/Autorroscante drywall/, /Perno hexagonal/]) await desk.getByRole("button", { name }).first().click();
   await desk.getByRole("button", { name: "Registrar venta" }).click();
-  await dialog().getByText("Venta V-000001 registrada").waitFor();
+  await dialog().getByText("Venta B001-000001 registrada").waitFor();
   const button = dialog().getByRole("button", { name: "Descargar PDF" });
   await desk.waitForFunction((el) => !el.disabled, await button.elementHandle());
   console.log("«Enviar el PDF» en computadora sin menú de compartir:", await dialog().getByRole("button", { name: "Enviar el PDF" }).count());
@@ -140,14 +140,14 @@ await step("en el celular, enviar el PDF desde una venta anterior", async () => 
   await phone.waitForURL("**/panel", { timeout: 120_000 });
   await phone.goto(`${BASE}/ventas`, { timeout: 120_000 });
   await phone.getByRole("button", { name: "Ventas anteriores" }).or(phone.getByRole("tab", { name: "Ventas anteriores" })).first().click();
-  await phone.getByRole("cell", { name: "V-000001" }).click();
+  await phone.getByRole("cell", { name: "B001-000001" }).click();
   const button = phone.getByRole("dialog").getByRole("button", { name: "Enviar el PDF" });
   await button.waitFor();
   await phone.waitForFunction((el) => !el.disabled, await button.elementHandle());
   await button.scrollIntoViewIfNeeded();
   await shot(phone, "2-celular-detalle");
   await button.click();
-  await checkShared(phone, "nota-de-venta-V-000001.pdf");
+  await checkShared(phone, "nota-de-venta-B001-000001.pdf");
   await noOverflow(phone);
   const list = (await get("/api/sales")).data;
   sale = (Array.isArray(list) ? list : list.data)[0];
@@ -160,7 +160,7 @@ await step("la página del comprobante del cliente", async () => {
   await shot(phone, "3-comprobante");
   await pdf(phone, phone.getByRole("button", { name: "Descargar PDF" }), "comprobante", false);
   await phone.getByRole("button", { name: "Enviar el PDF" }).click();
-  await checkShared(phone, "nota-de-venta-V-000001.pdf");
+  await checkShared(phone, "nota-de-venta-B001-000001.pdf");
 });
 
 await step("la página del pedido del cliente", async () => {
