@@ -58,7 +58,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
         {toasts.map((item) => (
           <div
             key={item.id}
-            className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border shadow-lg shadow-slate-900/10 px-4 py-3 animate-slide-in ${STYLES[item.variant]}`}
+            className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 shadow-lg shadow-black/60 animate-slide-in ${STYLES[item.variant]}`}
           >
             {ICONS[item.variant]}
             <div className="min-w-0 flex-1">
