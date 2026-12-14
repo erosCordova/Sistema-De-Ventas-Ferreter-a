@@ -87,139 +87,131 @@ await step("datos de prueba", async () => {
   await ok(`/api/store-admin/listings/${productId}`, { hidden: false, imageUrl: "https://example.com/foto.jpg", description: "" }, "PATCH");
 });
 
-await step("contraseña débil rechazada", async () => {
-  const weak = await api("/api/users", { method: "POST", token, body: { name: "Persona Caja", email: "caja@kardex.pe", password: "123456", role: "vendedor" } });
-  assert(weak.status === 422, `esperaba 422 y llegó ${weak.status}`);
-  for (const [email, role, name] of [["caja@kardex.pe", "vendedor", "Persona Caja"], ["almacen@kardex.pe", "almacenero", "Persona Almacén"]]) {
-    users[role] = (await ok("/api/users", { name, email, password: "Tornillo2026", role })).id;
-  }
-});
-
-await step("cabeceras de seguridad", async () => {
-  for (const path of ["/", "/tienda", "/login"]) {
-    const response = await fetch(BASE + path);
-    const csp = response.headers.get("content-security-policy") ?? "";
-    assert(csp.includes("default-src 'self'") && !csp.includes("unsafe-eval"), `CSP en ${path}: ${csp}`);
-    assert(response.headers.get("strict-transport-security"), `sin HSTS en ${path}`);
-    assert(response.headers.get("x-frame-options") === "DENY", `sin X-Frame-Options en ${path}`);
-  }
-  const data = await api("/api/products", { token });
-  assert(data.headers.get("cache-control") === "no-store", "la API debe salir sin caché");
-});
-
 const admin = await openPage("admin");
+const shop = await openPage("cliente", { width: 390, height: 844 });
+const desk = await openPage("cliente-pc", { width: 1440, height: 900 });
+const wide = () => document.documentElement.scrollWidth - window.innerWidth;
+async function noOverflow(page, name) {
+  const extra = await page.evaluate(wide);
+  if (extra > 0) problems.push(`${name}: se sale ${extra}px a lo ancho`);
+}
 
-await step("el administrador recorre todas las pantallas sin bloqueos", async () => {
+await step("cargar el catálogo completo", async () => {
+  const loaded = await ok("/api/store-admin/catalog-import", { marginPercent: 30, initialStock: 100 });
+  console.log("CATALOGO", JSON.stringify(loaded));
+});
+
+await step("tienda en computadora", async () => {
+  await visit(desk, "/tienda");
+  await desk.waitForTimeout(2200);
+  await shot(desk, "a-pc-portada");
+  await noOverflow(desk, "portada pc");
+  await desk.mouse.wheel(0, 1100);
+  await desk.waitForTimeout(600);
+  await shot(desk, "b-pc-catalogo");
+  await desk.getByRole("button", { name: /^Agregar (?!uno)/ }).first().click();
+  await desk.locator(".t-float-button").click();
+  await desk.waitForTimeout(500);
+  await shot(desk, "c-pc-carrito");
+  await desk.getByRole("button", { name: "Cerrar" }).first().click();
+  await desk.mouse.wheel(0, 40000);
+  await desk.waitForTimeout(700);
+  await shot(desk, "d-pc-pie");
+  console.log("FUENTE", await desk.evaluate(() => getComputedStyle(document.querySelector("h1")).fontFamily));
+});
+
+await step("un cliente en celular pide y adjunta su constancia", async () => {
+  await visit(shop, "/tienda");
+  await shop.waitForTimeout(2200);
+  await shot(shop, "e-cel-portada");
+  await noOverflow(shop, "portada celular");
+  await shop.getByRole("button", { name: "Agregar Autorroscante drywall 6 x 1 pulgada" }).scrollIntoViewIfNeeded();
+  await shop.getByRole("button", { name: "Agregar Autorroscante drywall 6 x 1 pulgada" }).click();
+  await shot(shop, "f-cel-catalogo");
+  await shop.locator("button.t-bar-button").click();
+  await shop.waitForTimeout(400);
+  await shot(shop, "g-cel-carrito");
+  await shop.locator("button.t-primary:visible", { hasText: "Continuar al pago" }).click();
+  await shop.locator('label:visible, button:visible', { hasText: "Yape" }).first().click();
+  await shop.locator('input[type="file"]').setInputFiles({ name: "constancia.png", mimeType: "image/png", buffer: Buffer.from(voucherPng, "base64") });
+  await shop.getByAltText("Constancia adjunta").waitFor({ timeout: 15_000 });
+  await shot(shop, "h-cel-pago");
+  for (const [path, name] of [["/tienda/nosotros", "i-cel-nosotros"], ["/tienda/reclamaciones", "j-cel-reclamos"], ["/tienda/mis-pedidos", "k-cel-mis-pedidos"]]) {
+    await visit(shop, path);
+    await shot(shop, name);
+    await noOverflow(shop, name);
+  }
+});
+
+let orderToken;
+await step("pedido, seguimiento y comprobante", async () => {
+  const placed = await api("/api/store/orders", { method: "POST", body: { customerName: "Ana Quispe", customerPhone: "912345678", deliveryType: "recojo", paymentMethod: "yape", voucher: `data:image/png;base64,${voucherPng}`, acceptPrivacy: true, items: [{ productId, quantity: 1 }] } });
+  assert(placed.status < 300, `pedido: ${placed.status} ${JSON.stringify(placed.data)}`);
+  orderToken = placed.data.token;
+  await visit(shop, `/tienda/pedido/${orderToken}`);
+  await shot(shop, "l-cel-pedido");
+  await noOverflow(shop, "pedido");
+  const sale = await ok("/api/sales", { customerName: "José Ñahui", method: "efectivo", items: [{ productId, quantity: 2 }] });
+  if (sale.token || sale.publicToken) {
+    await visit(shop, `/tienda/comprobante/${sale.token || sale.publicToken}`);
+    await shot(shop, "m-cel-comprobante");
+    await shop.emulateMedia({ media: "print" });
+    await shot(shop, "n-impresion-comprobante");
+    await shop.emulateMedia({ media: "screen" });
+  } else console.log("SIN COMPROBANTE", Object.keys(sale).join(","));
+});
+
+await step("pantalla de ingreso", async () => {
+  await visit(admin, "/login");
+  await admin.waitForTimeout(800);
+  await shot(admin, "o-ingreso");
+  await visit(shop, "/login");
+  await shot(shop, "p-ingreso-cel");
+  await noOverflow(shop, "ingreso celular");
+});
+
+await step("el panel completo, pantalla por pantalla", async () => {
   await signIn(admin, "admin@kardex.pe", "admin123456");
-  for (const path of ["/panel", "/pedidos", "/ventas", "/clientes", "/reportes", "/productos", "/compras", "/proveedores", "/devoluciones", "/caja", "/kardex", "/reclamaciones", "/tienda-online", "/usuarios"]) await visit(admin, path);
+  for (const [i, path] of ["/panel", "/pedidos", "/ventas", "/clientes", "/reportes", "/productos", "/compras", "/proveedores", "/devoluciones", "/caja", "/kardex", "/reclamaciones", "/tienda-online", "/usuarios"].entries()) {
+    await visit(admin, path);
+    await admin.waitForTimeout(500);
+    await shot(admin, `q${String(i).padStart(2, "0")}${path.replace("/", "-")}`);
+    await noOverflow(admin, path);
+  }
   assert(admin.rejected.length === 0, `rechazadas: ${admin.rejected.join(", ")}`);
 });
 
-await step("descargar PDF y Excel sigue funcionando", async () => {
+await step("una venta manual con vuelto y el detalle de un pedido", async () => {
+  await visit(admin, "/ventas");
+  await admin.getByRole("combobox").first().fill("drywall");
+  await admin.getByRole("option").first().click();
+  await admin.locator('input[inputmode="decimal"]').last().fill("200");
+  await admin.waitForTimeout(300);
+  await shot(admin, "r-venta-con-producto");
+  await visit(admin, "/pedidos");
+  await admin.getByRole("button", { name: /Ver|Revisar|Abrir/ }).first().click();
+  await admin.waitForTimeout(500);
+  await shot(admin, "s-detalle-pedido");
+});
+
+await step("panel en celular", async () => {
+  const phone = await openPage("panel-cel", { width: 390, height: 844 });
+  await signIn(phone, "admin@kardex.pe", "admin123456");
+  await visit(phone, "/panel");
+  await shot(phone, "t-panel-cel");
+  await noOverflow(phone, "panel celular");
+  await phone.locator("header button").first().click();
+  await phone.waitForTimeout(300);
+  await shot(phone, "u-menu-cel");
+});
+
+await step("descargar PDF sigue funcionando", async () => {
   await visit(admin, "/reportes");
   for (const name of ["Descargar PDF", "Descargar para Excel"]) {
     const [download] = await Promise.all([admin.waitForEvent("download"), admin.getByRole("button", { name }).first().click()]);
     console.log("BAJADO:", download.suggestedFilename());
   }
 });
-
-const shop = await openPage("cliente", { width: 390, height: 844 });
-
-await step("un cliente pide y adjunta su constancia", async () => {
-  await visit(shop, "/tienda");
-  await shop.getByRole("button", { name: "Agregar Autorroscante drywall 6 x 1 pulgada" }).click();
-  await shop.locator("button.t-bar-button").click();
-  await shop.locator("button.t-primary:visible", { hasText: "Continuar al pago" }).click();
-  await shop.locator('label:visible, button:visible', { hasText: "Yape" }).first().click();
-  await shop.locator('input[type="file"]').setInputFiles({ name: "constancia.png", mimeType: "image/png", buffer: Buffer.from(voucherPng, "base64") });
-  try {
-    await shop.getByAltText("Constancia adjunta").waitFor({ timeout: 15_000 });
-  } catch (error) {
-    await shot(shop, "0-fallo-constancia");
-    console.log("DETALLE| archivos:", await shop.locator('input[type="file"]').count(), "| avisos:", (await shop.locator('[role="alert"], .t-error').allTextContents()).join(" / "));
-    throw error;
-  }
-  await shot(shop, "1-constancia");
-  await visit(shop, "/tienda/nosotros");
-  await visit(shop, "/tienda/reclamaciones");
-  await visit(shop, "/tienda/mis-pedidos");
-});
-
-await step("el personal ve la constancia recibida", async () => {
-  const placed = await api("/api/store/orders", { method: "POST", body: { customerName: "Ana Quispe", customerPhone: "912345678", deliveryType: "recojo", paymentMethod: "yape", voucher: `data:image/png;base64,${voucherPng}`, acceptPrivacy: true, items: [{ productId, quantity: 1 }] } });
-  assert(placed.status < 300, `pedido: ${placed.status} ${JSON.stringify(placed.data)}`);
-  await visit(shop, `/tienda/pedido/${placed.data.token}`);
-  await visit(admin, "/pedidos");
-  await admin.getByText("Ana Quispe").first().waitFor();
-  await admin.getByRole("button", { name: /Ver|Revisar|Abrir/ }).first().click();
-  await admin.getByAltText("Constancia enviada por el cliente").waitFor();
-  await shot(admin, "2-constancia-personal");
-});
-
-const warehouse = await openPage("almacen");
-await step("el almacén no ve la caja ni devuelve ventas", async () => {
-  await signIn(warehouse, "almacen@kardex.pe", "Tornillo2026");
-  for (const path of ["/panel", "/pedidos", "/ventas", "/productos", "/compras", "/proveedores", "/devoluciones", "/kardex", "/tienda-online"]) {
-    await visit(warehouse, path);
-    console.log("ALMACEN", path, warehouse.rejected.splice(0).join(", ") || "sin rechazos");
-  }
-  assert((await warehouse.getByRole("link", { name: "Movimientos de caja" }).count()) === 0, "no debe ver Caja en el menú");
-  await warehouse.goto(`${BASE}/caja`);
-  await warehouse.waitForURL("**/panel");
-  await visit(warehouse, "/devoluciones");
-  const types = await warehouse.locator("select").first().locator("option").allTextContents();
-  assert(types.join() === "Devolución a proveedor", `opciones: ${types.join()}`);
-  await shot(warehouse, "3-almacen-devoluciones");
-});
-
-const seller = await openPage("caja");
-await step("cambiar la contraseña desde Usuarios cierra la sesión abierta de esa persona", async () => {
-  await signIn(seller, "caja@kardex.pe", "Tornillo2026");
-  await visit(seller, "/caja");
-  assert(seller.rejected.length === 0, `rechazadas: ${seller.rejected.join(", ")}`);
-  const change = async (email, password) => {
-    await visit(admin, "/usuarios");
-    await admin.getByRole("row", { name: new RegExp(email) }).getByRole("button").first().click();
-    const dialog = admin.getByRole("dialog");
-    await dialog.locator('input[type="password"]').fill(password);
-    await dialog.getByRole("button", { name: /Guardar|Actualizar/ }).click();
-    return dialog;
-  };
-  let dialog = await change("caja@kardex.pe", "corta1");
-  await admin.getByText("Elige otra contraseña").waitFor();
-  await shot(admin, "4-contrasena-debil");
-  await dialog.locator('input[type="password"]').fill("Martillo2026");
-  await dialog.getByRole("button", { name: /Guardar|Actualizar/ }).click();
-  await dialog.waitFor({ state: "detached" });
-  await seller.goto(`${BASE}/kardex`);
-  await seller.waitForURL("**/login");
-
-  dialog = await change("admin@kardex.pe", "Alicate2026");
-  await dialog.waitFor({ state: "detached" });
-  await visit(admin, "/productos");
-  assert(admin.url().endsWith("/productos"), `el administrador debe seguir dentro: ${admin.url()}`);
-  await admin.getByText("PR-001").first().waitFor();
-});
-
-await step("los topes frenan los envíos automáticos", async () => {
-  const claim = { kind: "reclamo", name: "Cliente de prueba", doc: "12345678", address: "Jr. Los Pinos 456", phone: "912345678", email: "cliente@test.pe", itemType: "producto", itemDescription: "Tornillos", detail: "Llegaron menos unidades.", request: "Completar el pedido", acceptPrivacy: true };
-  let accepted = 0;
-  for (let i = 0; i < 35; i++) {
-    const result = await api("/api/store/complaints", { method: "POST", body: claim, headers: { "X-Forwarded-For": `10.0.${i}.1` } });
-    if (result.status < 300) accepted++;
-  }
-  assert(accepted === 20, `se aceptaron ${accepted}`);
-  const big = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.pe", password: "x".repeat(300_000) }) });
-  assert(big.status === 413, `envío gigante: ${big.status}`);
-});
-
-/** Muestra el trozo de código que provocó cada bloqueo distinto. */
-const places = new Set(problems.map((problem) => /@ (http\S+):(\d+):(\d+)/.exec(problem)?.[0]).filter(Boolean));
-for (const place of [...places].slice(0, 6)) {
-  const [, url, line, column] = /@ (http\S+):(\d+):(\d+)/.exec(place);
-  const source = (await (await fetch(url)).text()).split("\n")[Number(line) - 1] ?? "";
-  console.log("ORIGEN|", url.split("/").pop(), line, column, "|", source.slice(Math.max(0, Number(column) - 260), Number(column) + 120));
-}
 
 await browser.close();
 console.log("PROBLEMAS DE CONSOLA:", problems.length);

@@ -23,11 +23,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Fallas conocidas en las librerías
-        run: |
-          npm audit --omit=dev --json > /tmp/prod.json || true
-          npm audit --json > /tmp/all.json || true
-          node -e 'for (const [nombre, file] of [["pagina", "/tmp/prod.json"], ["todo", "/tmp/all.json"]]) { const a = require(file); console.log("LIBRERIA|" + nombre + "|total=" + JSON.stringify(a.metadata && a.metadata.vulnerabilities) + "|error=" + JSON.stringify(a.error || a.message || null)); for (const v of Object.values(a.vulnerabilities || {})) console.log("LIBRERIA|" + nombre + "|" + v.name + "|" + v.severity + "|directa=" + v.isDirect + "|arreglo=" + JSON.stringify(v.fixAvailable) + "|" + v.via.map((x) => typeof x === "string" ? x : x.title + " " + x.url).join("; ")) }'
       - run: npm i --no-save playwright@1 && npx playwright install --with-deps chromium
       - name: Arrancar la app como en producción
         run: |
