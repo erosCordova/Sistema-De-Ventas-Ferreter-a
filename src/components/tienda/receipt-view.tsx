@@ -18,7 +18,7 @@ export function ReceiptView({ receipt }: { receipt: PublicReceipt }) {
     <div className="t-order">
       <header className="t-order-head">
         <p>{store.storeName}</p>
-        <h1>Nota de venta {receipt.number}</h1>
+        <h1>Nota de venta <span style={{ whiteSpace: "nowrap" }}>{receipt.number}</span></h1>
         {voided ? <p>Anulada: la compra fue devuelta por completo.</p> : null}
       </header>
 
