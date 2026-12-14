@@ -144,7 +144,7 @@ function ReportBody({ report }: { report: Report }) {
                   <span className="font-semibold">{money(row.total)}</span>
                 </div>
                 <div aria-hidden className="mt-1 h-2">
-                  <div className="h-full rounded-r bg-acero-700" style={{ width: `${Math.max(1, (row.total / maxMethod) * 100)}%` }} />
+                  <div className="h-full rounded-r bg-huincha-400" style={{ width: `${Math.max(1, (row.total / maxMethod) * 100)}%` }} />
                 </div>
                 <p className="mt-0.5 text-xs text-slate-500">{row.count} {row.count === 1 ? "venta" : "ventas"}</p>
               </div>
@@ -229,7 +229,7 @@ function SalesChart({ report }: { report: Report }) {
             onClick={() => setActive(index)}
           >
             <span
-              className={cn("mx-auto w-full max-w-10 rounded-t", index === (active ?? best) ? "bg-huincha-400" : "bg-acero-700")}
+              className={cn("mx-auto w-full max-w-10 rounded-t", index === (active ?? best) ? "bg-huincha-400" : "bg-slate-400")}
               style={{ height: point.total > 0 ? `${Math.max(2, (point.total / max) * 100)}%` : 0 }}
             />
           </button>
