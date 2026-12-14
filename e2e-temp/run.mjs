@@ -152,8 +152,8 @@ await step("pedido, seguimiento y comprobante", async () => {
   await shot(shop, "l-cel-pedido");
   await noOverflow(shop, "pedido");
   const sale = await ok("/api/sales", { customerName: "José Ñahui", method: "efectivo", items: [{ productId, quantity: 2 }] });
-  if (sale.token || sale.publicToken) {
-    await visit(shop, `/tienda/comprobante/${sale.token || sale.publicToken}`);
+  if (sale.receiptToken) {
+    await visit(shop, `/tienda/comprobante/${sale.receiptToken}`);
     await shot(shop, "m-cel-comprobante");
     await shop.emulateMedia({ media: "print" });
     await shot(shop, "n-impresion-comprobante");
@@ -183,7 +183,7 @@ await step("el panel completo, pantalla por pantalla", async () => {
 
 await step("una venta manual con vuelto y el detalle de un pedido", async () => {
   await visit(admin, "/ventas");
-  await admin.getByRole("combobox").first().fill("drywall");
+  await admin.getByLabel("Buscar producto", { exact: true }).fill("drywall");
   await admin.getByRole("option").first().click();
   await admin.locator('input[inputmode="decimal"]').last().fill("200");
   await admin.waitForTimeout(300);
