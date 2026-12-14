@@ -184,7 +184,7 @@ await step("el panel completo, pantalla por pantalla", async () => {
 await step("una venta manual con vuelto y el detalle de un pedido", async () => {
   await visit(admin, "/ventas");
   await admin.getByLabel("Buscar producto", { exact: true }).fill("drywall");
-  await admin.getByRole("option").first().click();
+  await admin.getByRole("listbox").getByRole("option").first().click();
   await admin.locator('input[inputmode="decimal"]').last().fill("200");
   await admin.waitForTimeout(300);
   await shot(admin, "r-venta-con-producto");
