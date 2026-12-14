@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildPdf, toWinAnsi } from "@/core/pdf";
+import { money } from "@/lib/format";
 import { orderReceiptPdf, purchaseOrderPdf, receiptPdf } from "@/lib/report-pdfs";
 
 const read = (bytes: Uint8Array) => Array.from(bytes, (byte) => String.fromCharCode(byte)).join("");
@@ -77,7 +78,7 @@ describe("reportes en PDF", () => {
     );
     expect(file).toContain("(Nota de venta V-000007)");
     expect(file).toContain("DNI: 45678912");
-    expect(file).toContain("(S/ 65.00)");
+    expect(file).toContain(`(${toWinAnsi(money(65))})`);
     expect(file).toContain("No es boleta ni factura");
     expect(file).not.toContain("RUC ");
   });
@@ -114,7 +115,7 @@ describe("reportes en PDF", () => {
     );
     expect(file).toContain("(Nota de venta V-000001)");
     expect(file).toContain("(Gratis)");
-    expect(file).toContain("(S/ 581.00)");
+    expect(file).toContain(`(${toWinAnsi(money(581))})`);
     expect(file).toContain("No es boleta ni factura");
   });
 });
