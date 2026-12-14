@@ -71,14 +71,40 @@ await step("datos de prueba", async () => {
   token = (await api("/api/auth/login", { method: "POST", body: { email: "admin@kardex.pe", password: "admin123456" } })).data.token;
   await ok("/api/store-admin/settings", { enabled: true, storeName: "Ferretería de prueba", whatsapp: "987654321", yapeNumber: "987654321", plinNumber: "", payeeName: "Ferretería de prueba", bankAccount: "", codEnabled: true, deliveryEnabled: true, deliveryFee: 8, freeDeliveryFrom: 150, deliveryArea: "Santa Anita", pickupAddress: "Av. Ejemplo 123" }, "PATCH");
   supplierId = (await ok("/api/suppliers", { name: "Distribuidora de prueba", ruc: "20123456789" })).id;
-  const names = ["Autorroscante drywall 6 x 1 pulgada", "Perno hexagonal grado 5 rosca ordinaria 1/4 x 1 galvanizado", "Arandela plana 1/4", "Tuerca 1/4", "Espárrago 1/2 x 3", "Tirafón 3/8 x 2", "Stove bolt 1/4 x 2", "Arandela de presión 3/8", "Clavo con cabeza 3 pulgadas", "Alambre recocido N.° 16"];
+  const names = ["Autorroscante drywall 6 x 1 pulgada", "Perno hexagonal grado 5 rosca ordinaria 1/4 x 1 galvanizado"];
   for (let i = 0; i < names.length; i++) {
-    ids.push((await ok("/api/products", { sku: `PR-${String(i + 1).padStart(3, "0")}`, name: names[i], category: "Tornillos", unit: "CIENTO", price: 20 + i, minStock: 5, supplierId })).id);
+    ids.push((await ok("/api/products", { sku: `PR-00${i + 1}`, name: names[i], category: "Tornillos", unit: "CIENTO", price: 20 + i, minStock: 5, supplierId })).id);
   }
+  await ok("/api/purchases", { supplierId, items: ids.map((productId) => ({ productId, quantity: 50, unitCost: 10 })) });
 });
+
+/** Finge el menú «Compartir» del celular y apunta lo que se le entrega. */
+const fakeShare = () => {
+  window.__shared = [];
+  Object.defineProperty(navigator, "canShare", { configurable: true, value: (data) => Boolean(data?.files?.length) });
+  Object.defineProperty(navigator, "share", {
+    configurable: true,
+    value: async (data) => {
+      const file = data.files[0];
+      window.__shared.push({ name: file.name, type: file.type, head: (await file.text()).slice(0, 5), size: file.size });
+    },
+  });
+};
+
+async function checkShared(page, name) {
+  await page.waitForFunction(() => window.__shared.length > 0);
+  const [file] = await page.evaluate(() => window.__shared);
+  assert(file.name === name && file.type === "application/pdf" && file.head === "%PDF-", `compartido: ${JSON.stringify(file)}`);
+}
+
+async function noOverflow(page) {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert(wide <= 1, `la página se desborda ${wide}px`);
+}
 
 const desk = await browser.newPage({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 watch(desk, "admin");
+const dialog = () => desk.getByRole("dialog");
 
 await step("iniciar sesión", async () => {
   await desk.goto(`${BASE}/login`, { timeout: 120_000 });
@@ -88,123 +114,71 @@ await step("iniciar sesión", async () => {
   await desk.waitForURL("**/panel", { timeout: 120_000 });
 });
 
-await step("crear la orden desde la pantalla", async () => {
-  await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
-  await desk.getByLabel("Proveedor").selectOption(String(supplierId));
-  for (let i = 0; i < 10; i++) {
-    await desk.locator("#buscar-producto").fill(`PR-${String(i + 1).padStart(3, "0")}`);
-    await desk.getByRole("listbox").getByRole("option").first().click();
-    await desk.locator(`#cantidad-${ids[i]}`).fill("10");
-    await desk.locator(`#cantidad-${ids[i]}`).locator("xpath=ancestor::li").getByLabel("Costo unitario").fill("12.5");
+await step("vender y descargar la nota de venta en PDF", async () => {
+  await desk.goto(`${BASE}/ventas`, { timeout: 120_000 });
+  const search = desk.getByPlaceholder("Escanea el código o escribe el producto");
+  for (const sku of ["PR-001", "PR-002"]) {
+    await search.fill(sku);
+    await desk.getByText(sku).first().waitFor();
+    await search.press("Enter");
   }
-  await desk.getByRole("button", { name: "Guardar orden" }).click();
-  await desk.getByRole("region", { name: "Orden OC-000001" }).waitFor();
-  assert((await stockOf(ids[0])) === 0, "guardar la orden no debe sumar stock");
+  await desk.getByRole("button", { name: "Registrar venta" }).click();
+  await dialog().getByText("Venta V-000001 registrada").waitFor();
+  const button = dialog().getByRole("button", { name: "Descargar PDF" });
+  await desk.waitForFunction((el) => !el.disabled, await button.elementHandle());
+  console.log("«Enviar el PDF» en computadora sin menú de compartir:", await dialog().getByRole("button", { name: "Enviar el PDF" }).count());
+  await dialog().getByRole("button", { name: "Copiar enlace" }).click();
+  await shot(desk, "1-venta-registrada");
+  await pdf(desk, button, "nota");
 });
 
-const order = () => desk.getByRole("region", { name: "Orden OC-000001" });
-const dialog = () => desk.getByRole("dialog");
+const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, acceptDownloads: true });
+watch(phone, "celular");
+await phone.addInitScript(fakeShare);
+let sale;
 
-await step("al recibir nada viene marcado y solo suma lo marcado", async () => {
-  await order().getByRole("button", { name: "Recibir", exact: true }).click();
-  await dialog().getByText("Aún no marcaste nada").waitFor();
-  assert(await dialog().getByRole("button", { name: "Sumar al stock lo que llegó" }).isDisabled(), "sin marcas no se puede sumar");
-  assert((await dialog().getByRole("checkbox", { checked: true }).count()) === 0, "no debe venir nada marcado");
-  await shot(desk, "1-recibir-vacio");
-  await dialog().getByRole("checkbox").nth(0).check();
-  await dialog().getByLabel("Cantidad que llegó de Perno hexagonal").fill("4");
-  await dialog().getByRole("checkbox").nth(2).check();
-  await dialog().getByText("Faltan 76 unidades").waitFor();
-  await shot(desk, "2-recibir-marcado");
-  await dialog().getByRole("button", { name: "Sumar al stock lo que llegó" }).click();
-  await dialog().waitFor({ state: "detached" });
-  await order().getByText("Llegó en parte").waitFor();
-  assert((await stockOf(ids[0])) === 10, "el primero llegó completo");
-  assert((await stockOf(ids[1])) === 4, "del segundo llegaron 4");
-  assert((await stockOf(ids[2])) === 10, "el tercero llegó completo");
-  assert((await stockOf(ids[3])) === 0, "el cuarto no llegó");
+await step("en el celular, enviar el PDF desde una venta anterior", async () => {
+  await phone.goto(`${BASE}/login`, { timeout: 120_000 });
+  await phone.locator('input[type="email"]').fill("admin@kardex.pe");
+  await phone.locator('input[type="password"]').fill("admin123456");
+  await phone.locator('form button[type="submit"]').click();
+  await phone.waitForURL("**/panel", { timeout: 120_000 });
+  await phone.goto(`${BASE}/ventas`, { timeout: 120_000 });
+  await phone.getByRole("button", { name: "Ventas anteriores" }).or(phone.getByRole("tab", { name: "Ventas anteriores" })).first().click();
+  await phone.getByRole("cell", { name: "V-000001" }).click();
+  const button = phone.getByRole("dialog").getByRole("button", { name: "Enviar el PDF" });
+  await button.waitFor();
+  await phone.waitForFunction((el) => !el.disabled, await button.elementHandle());
+  await button.scrollIntoViewIfNeeded();
+  await shot(phone, "2-celular-detalle");
+  await button.click();
+  await checkShared(phone, "nota-de-venta-V-000001.pdf");
+  await noOverflow(phone);
+  const list = (await get("/api/sales")).data;
+  sale = (Array.isArray(list) ? list : list.data)[0];
 });
 
-await step("la orden se ve como lista con lo que llegó", async () => {
-  await order().scrollIntoViewIfNeeded();
-  await order().evaluate((node) => node.scrollIntoView({ block: "start" }));
-  await shot(desk, "3-orden-en-lista");
-  await order().getByRole("button", { name: "Ver los 10 productos" }).click();
-  assert((await order().getByRole("row").count()) === 11, "deben verse los 10 productos");
-  await pdf(desk, order().getByRole("button", { name: "Descargar PDF" }), "orden");
+await step("la página del comprobante del cliente", async () => {
+  await phone.goto(`${BASE}/tienda/comprobante/${sale.receiptToken}`, { timeout: 120_000 });
+  await phone.getByRole("button", { name: "Descargar PDF" }).waitFor();
+  await noOverflow(phone);
+  await shot(phone, "3-comprobante");
+  await pdf(phone, phone.getByRole("button", { name: "Descargar PDF" }), "comprobante", false);
+  await phone.getByRole("button", { name: "Enviar el PDF" }).click();
+  await checkShared(phone, "nota-de-venta-V-000001.pdf");
 });
 
-await step("recibir de nuevo y dar por no llegado lo demás", async () => {
-  await order().getByRole("button", { name: "Recibir lo que falta" }).click();
-  await dialog().getByRole("checkbox").first().waitFor();
-  assert((await dialog().getByRole("checkbox").count()) === 8, "solo lo que falta");
-  await dialog().getByRole("checkbox").nth(1).check();
-  await shot(desk, "4-recibir-lo-que-falta");
-  await dialog().getByRole("button", { name: "Sumar al stock lo que llegó" }).click();
-  await dialog().waitFor({ state: "detached" });
-  assert((await stockOf(ids[3])) === 10, "llegó el cuarto");
-  await order().getByRole("button", { name: "Ya no llegará lo demás" }).click();
-  await dialog().getByRole("button", { name: "Cerrar orden" }).click();
-  await order().getByText("Cerrada con faltantes").waitFor();
-  assert((await order().getByRole("button", { name: "Recibir" }).count()) === 0, "cerrada no se recibe");
-  await order().evaluate((node) => node.scrollIntoView({ block: "start" }));
-  await shot(desk, "5-orden-cerrada");
-});
-
-await step("datos para los demás reportes", async () => {
-  const sale = await ok("/api/sales", { customerName: "José Ñahui", customerDoc: "12345678", method: "efectivo", items: [{ productId: ids[0], quantity: 3 }] });
-  await ok("/api/returns", { type: "venta", referenceId: sale.id, reason: "Se equivocó de medida", method: "efectivo", items: [{ productId: ids[0], quantity: 1 }] });
-  await ok("/api/cash", { kind: "egreso", method: "efectivo", amount: 15, concept: "Movilidad para recoger" });
-  const placed = await api("/api/store/orders", { method: "POST", body: { customerName: "Ana Quispe", customerPhone: "912345678", deliveryType: "delivery", address: "Jr. Los Pinos 456", paymentMethod: "contraentrega", acceptPrivacy: true, items: [{ productId: ids[0], quantity: 1 }] } });
+await step("la página del pedido del cliente", async () => {
+  const placed = await api("/api/store/orders", { method: "POST", body: { customerName: "Ana Quispe", customerPhone: "912345678", deliveryType: "delivery", address: "Jr. Los Pinos 456", paymentMethod: "contraentrega", acceptPrivacy: true, items: [{ productId: ids[0], quantity: 2 }] } });
   assert(placed.status < 300, `pedido: ${placed.status} ${JSON.stringify(placed.data)}`);
-  const claim = await api("/api/store/complaints", { method: "POST", body: { kind: "reclamo", name: "Cliente de prueba", doc: "12345678", address: "Jr. Los Pinos 456", phone: "912345678", email: "cliente@test.pe", itemType: "producto", itemDescription: "Tornillos", detail: "Llegaron menos unidades.", request: "Completar el pedido", acceptPrivacy: true } });
-  assert(claim.status < 300, `reclamo: ${claim.status}`);
-});
-
-const reports = [
-  ["reportes", "reporte-ventas", null, true],
-  ["kardex", "kardex", null, true],
-  ["productos", "inventario", null, true],
-  ["caja", "caja", null, true],
-  ["ventas", "ventas", "Ventas anteriores", true],
-  ["devoluciones", "devoluciones", "Historial", false],
-  ["clientes", "clientes", null, false],
-  ["pedidos", "pedidos", null, true],
-  ["proveedores", "proveedores", null, false],
-  ["reclamaciones", "reclamaciones", null, false],
-];
-for (const [path, name, tab, print] of reports) {
-  await step(`PDF de ${path}`, async () => {
-    await desk.goto(`${BASE}/${path}`, { timeout: 120_000 });
-    if (tab) await desk.getByRole("button", { name: tab }).or(desk.getByRole("tab", { name: tab })).first().click();
-    const button = pdfButton(desk).first();
-    await button.waitFor();
-    await desk.waitForFunction((el) => !el.disabled, await button.elementHandle(), { timeout: 60_000 });
-    if (path === "reportes" || path === "ventas") await shot(desk, `6-${path}`);
-    await pdf(desk, button, name, print);
-  });
-}
-
-await step("PDF de compras recibidas y del inventario en compras", async () => {
-  await desk.goto(`${BASE}/compras`, { timeout: 120_000 });
-  await pdfButton(desk).first().waitFor();
-  await pdf(desk, pdfButton(desk).first(), "compras-inventario", false);
-  await pdf(desk, pdfButton(desk).nth(1), "ordenes", false);
-  await desk.getByRole("button", { name: "Compras recibidas" }).or(desk.getByRole("tab", { name: "Compras recibidas" })).first().click();
-  await desk.getByText("Distribuidora de prueba").first().waitFor();
-  await pdf(desk, pdfButton(desk).first(), "compras", true);
-});
-
-await step("la orden en un celular", async () => {
-  const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, storageState: await desk.context().storageState() });
-  watch(phone, "celular");
-  await phone.goto(`${BASE}/compras`, { timeout: 120_000 });
-  const block = phone.getByRole("region", { name: "Orden OC-000001" });
-  await block.waitFor();
-  await block.evaluate((node) => node.scrollIntoView({ block: "start" }));
-  await shot(phone, "7-celular");
-  const wide = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert(wide <= 1, `la página se desborda ${wide}px`);
+  await phone.goto(`${BASE}/tienda/pedido/${placed.data.token}`, { timeout: 120_000 });
+  await phone.getByRole("button", { name: "Descargar PDF" }).waitFor();
+  await noOverflow(phone);
+  await phone.getByRole("button", { name: "Descargar PDF" }).scrollIntoViewIfNeeded();
+  await shot(phone, "4-pedido");
+  await pdf(phone, phone.getByRole("button", { name: "Descargar PDF" }), "pedido", true);
+  await phone.getByRole("button", { name: "Enviar el PDF" }).click();
+  await checkShared(phone, "pedido-P-000001.pdf");
 });
 
 await browser.close();
