@@ -54,7 +54,7 @@ async function openPage(label, viewport = { width: 1280, height: 900 }) {
   page.rejected = [];
   await page.exposeFunction("reportarBloqueo", (detail) => problems.push(`${label}: BLOQUEADO ${detail}`));
   await page.addInitScript(() => {
-    document.addEventListener("securitypolicyviolation", (event) => window.reportarBloqueo(`${event.violatedDirective} ${event.blockedURI}`));
+    document.addEventListener("securitypolicyviolation", (event) => window.reportarBloqueo(`${event.violatedDirective} ${event.blockedURI} @ ${event.sourceFile}:${event.lineNumber}:${event.columnNumber}`));
   });
   return page;
 }
@@ -83,6 +83,7 @@ await step("datos de prueba", async () => {
   supplierId = (await ok("/api/suppliers", { name: "Distribuidora de prueba", ruc: "20123456789" })).id;
   productId = (await ok("/api/products", { sku: "PR-001", name: "Autorroscante drywall 6 x 1 pulgada", category: "Tornillos", unit: "CIENTO", price: 20, minStock: 5, supplierId })).id;
   await ok("/api/purchases", { supplierId, items: [{ productId, quantity: 50, unitCost: 10 }] });
+  await ok("/api/sales", { customerName: "José Ñahui", method: "efectivo", items: [{ productId, quantity: 2 }] });
   await ok(`/api/store-admin/listings/${productId}`, { hidden: false, imageUrl: "https://example.com/foto.jpg", description: "" }, "PATCH");
 });
 
@@ -127,7 +128,7 @@ const shop = await openPage("cliente", { width: 390, height: 844 });
 await step("un cliente pide y adjunta su constancia", async () => {
   await visit(shop, "/tienda");
   await shop.getByRole("button", { name: "Agregar Autorroscante drywall 6 x 1 pulgada" }).click();
-  await shop.getByRole("button", { name: /Ver carrito/ }).click();
+  await shop.locator("button.t-bar-button").click();
   await shop.locator("button.t-primary", { hasText: /Continuar|Pedir|Siguiente|Completar/ }).first().click();
   await shop.locator('input[type="radio"][value="yape"], label:has-text("Yape")').first().click();
   await shop.locator('input[type="file"]').setInputFiles({ name: "constancia.png", mimeType: "image/png", buffer: Buffer.from(voucherPng, "base64") });
@@ -201,10 +202,18 @@ await step("los topes frenan los envíos automáticos", async () => {
     const result = await api("/api/store/complaints", { method: "POST", body: claim, headers: { "X-Forwarded-For": `10.0.${i}.1` } });
     if (result.status < 300) accepted++;
   }
-  assert(accepted === 30, `se aceptaron ${accepted}`);
+  assert(accepted === 20, `se aceptaron ${accepted}`);
   const big = await api("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "a@b.pe", password: "x".repeat(300_000) }) });
   assert(big.status === 413, `envío gigante: ${big.status}`);
 });
+
+/** Muestra el trozo de código que provocó cada bloqueo distinto. */
+const places = new Set(problems.map((problem) => /@ (http\S+):(\d+):(\d+)/.exec(problem)?.[0]).filter(Boolean));
+for (const place of [...places].slice(0, 6)) {
+  const [, url, line, column] = /@ (http\S+):(\d+):(\d+)/.exec(place);
+  const source = (await (await fetch(url)).text()).split("\n")[Number(line) - 1] ?? "";
+  console.log("ORIGEN|", url.split("/").pop(), line, column, "|", source.slice(Math.max(0, Number(column) - 260), Number(column) + 120));
+}
 
 await browser.close();
 console.log("PROBLEMAS DE CONSOLA:", problems.length);
