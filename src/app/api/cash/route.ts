@@ -17,6 +17,7 @@ export const GET = api(async (request) =>
     kind: queryValue(request, "kind") as "ingreso" | "egreso" | undefined,
     limit: queryNumber(request, "limit"),
   }),
+  { roles: ["admin", "vendedor"] },
 );
 
 export const POST = api(

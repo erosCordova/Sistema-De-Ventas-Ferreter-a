@@ -14,4 +14,5 @@ export const GET = api(async (request) =>
       | "transferencia"
       | undefined,
   }),
+  { roles: ["admin", "vendedor"] },
 );

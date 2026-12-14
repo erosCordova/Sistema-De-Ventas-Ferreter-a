@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, buildQuery } from "./api";
+import { replaceToken } from "./session";
 import type {
   BusinessReturn,
   CashMovement,
@@ -204,8 +205,12 @@ export function useCreateUser() {
 export function useUpdateUser() {
   const invalidate = useInvalidateAll();
   return useMutation({
-    mutationFn: ({ id, body }: { id: number; body: unknown }) =>
-      api.patch<UserAccount>(`/api/users/${id}`, body),
+    mutationFn: async ({ id, body }: { id: number; body: unknown }) => {
+      const saved = await api.patch<UserAccount & { token?: string }>(`/api/users/${id}`, body);
+      // Llega cuando cambiaste tu propia contraseña: se guarda antes de volver a consultar.
+      if (saved.token) replaceToken(saved.token);
+      return saved;
+    },
     onSuccess: invalidate,
   });
 }

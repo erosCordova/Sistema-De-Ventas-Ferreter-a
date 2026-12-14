@@ -1,4 +1,5 @@
 import { api, json, queryValue } from "@/core/http";
+import { env } from "@/core/env";
 import { databaseStatus } from "@/db/bootstrap";
 import { DDL_VERSION } from "@/db/generated/ddl";
 
@@ -20,7 +21,8 @@ export const GET = api(
         service: "kardex-api",
         status: status.reachable ? (status.ready ? "ok" : "inicializando") : "degradado",
         version: DDL_VERSION,
-        database: status,
+        // El detalle del error puede nombrar el servidor de la base: en producción no sale.
+        database: env.isProduction && status.error ? { ...status, error: "Sin conexión con la base de datos" } : status,
         timestamp: new Date().toISOString(),
       },
       status.reachable ? 200 : 503,

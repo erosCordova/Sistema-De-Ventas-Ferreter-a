@@ -8,6 +8,8 @@ export const dynamic = "force-dynamic";
 export const POST = api(
   async (request) => {
     rateLimit(`complaint:${clientIp(request)}`, 5, 60 * 60 * 1000);
+    // La dirección de origen se puede falsificar: hay además un tope para todos.
+    rateLimit("complaint:todos", 30, 60 * 60 * 1000);
     return createComplaint(await readJson(request, complaintSchema));
   },
   { public: true },

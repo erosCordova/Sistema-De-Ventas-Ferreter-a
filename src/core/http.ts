@@ -37,7 +37,8 @@ function withCors(response: Response, request: Request): Response {
 export function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8" },
+    // Traen datos de clientes: ningún navegador ni intermediario debe guardarlos.
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
   });
 }
 
@@ -114,7 +115,7 @@ export function api(
       if (token) {
         const claims = await verifyToken(token);
         // Revalida estado y rol contra PostgreSQL en cada petición protegida.
-        user = await getSessionUser(claims.id);
+        user = await getSessionUser(claims.id, claims.stamp);
       }
 
       if (!options.public) {
@@ -131,10 +132,39 @@ export function api(
   };
 }
 
-export async function readJson<T>(request: Request, schema: ZodType<T>): Promise<T> {
+const MAX_JSON_BYTES = 200_000;
+
+/** Lee el cuerpo cortando apenas pasa del tope, aunque no declare su tamaño. */
+async function readText(request: Request, maxBytes: number): Promise<string> {
+  const tooLarge = () => new AppError(413, "El envío es demasiado grande.", "muy_grande");
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) throw tooLarge();
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf-8");
+}
+
+export async function readJson<T>(
+  request: Request,
+  schema: ZodType<T>,
+  maxBytes = MAX_JSON_BYTES,
+): Promise<T> {
+  const text = await readText(request, maxBytes);
   let payload: unknown;
   try {
-    payload = await request.json();
+    payload = JSON.parse(text);
   } catch {
     throw badRequest("El cuerpo de la petición debe ser JSON válido");
   }
