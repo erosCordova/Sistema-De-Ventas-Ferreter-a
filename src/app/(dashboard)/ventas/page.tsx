@@ -168,7 +168,7 @@ export default function VentasPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[2rem] font-bold leading-tight">Caja</h1>
+        <h1 className="display-title text-[clamp(1.8rem,4.2vw,3.1rem)]">Caja</h1>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -248,7 +248,7 @@ export default function VentasPage() {
 
           <section aria-label="Venta actual" className="min-w-0 rounded-xl bg-white p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-2xl font-bold">Venta actual</h2>
+              <h2 className="text-lg font-bold uppercase tracking-wide">Venta actual</h2>
               {cart.length > 0 ? (
                 <button type="button" onClick={() => setCart([])} className="min-h-10 text-sm font-semibold text-rose-600">
                   Vaciar venta
@@ -302,7 +302,7 @@ export default function VentasPage() {
             </div>
           </section>
 
-          <section aria-label="Cobro" className="space-y-4 rounded-xl bg-acero-700 p-5 text-white xl:sticky xl:top-4">
+          <section aria-label="Cobro" className="space-y-4 rounded-xl border border-acero-600 bg-acero-800 p-5 text-white xl:sticky xl:top-4">
             <div>
               <p className="text-sm text-acero-200">Total a cobrar</p>
               <p className="font-display text-[3.25rem] font-bold leading-none" aria-live="polite">{money(totals.total)}</p>
@@ -319,8 +319,8 @@ export default function VentasPage() {
                   aria-pressed={method === item.value}
                   onClick={() => setMethod(item.value)}
                   className={cn(
-                    "flex min-h-13 items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1 text-sm font-semibold",
-                    method === item.value ? "border-huincha-400 bg-huincha-400 text-slate-900" : "border-acero-400 text-white hover:bg-acero-600",
+                    "flex min-h-13 min-w-0 items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1 text-xs font-semibold",
+                    method === item.value ? "border-huincha-400 bg-huincha-400 text-black" : "border-acero-400 text-white hover:bg-acero-600",
                   )}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
@@ -357,7 +357,7 @@ export default function VentasPage() {
                     </button>
                   ))}
                 </div>
-                <div className={cn("rounded-lg px-4 py-3", notEnoughCash ? "bg-rose-50 text-rose-600" : "bg-huincha-400 text-slate-900")} aria-live="polite">
+                <div className={cn("rounded-lg px-4 py-3", notEnoughCash ? "bg-rose-50 text-rose-600" : "bg-huincha-400 text-black")} aria-live="polite">
                   <p className="text-sm font-semibold">{notEnoughCash ? "Falta" : "Vuelto"}</p>
                   <p className="font-display text-5xl font-bold leading-none">
                     {money(notEnoughCash ? totals.total - Number(received) : (change ?? 0))}
@@ -372,7 +372,7 @@ export default function VentasPage() {
               type="button"
               onClick={submitSale}
               disabled={!canSell || cart.length === 0 || notEnoughCash || createSale.isPending}
-              className="min-h-14 w-full rounded-lg bg-white font-display text-2xl font-bold text-acero-700 enabled:hover:bg-huincha-100 disabled:opacity-50"
+              className="min-h-14 w-full rounded-full bg-[#fff] font-display text-base font-bold uppercase tracking-[0.1em] text-black enabled:hover:bg-huincha-400 disabled:opacity-40"
             >
               {createSale.isPending ? "Registrando…" : "Registrar venta"}
             </button>

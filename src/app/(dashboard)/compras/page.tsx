@@ -58,7 +58,7 @@ function Compras() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[2rem] font-bold leading-tight">Inventario y compras</h1>
+        <h1 className="display-title text-[clamp(1.8rem,4.2vw,3.1rem)]">Inventario y compras</h1>
         <Tabs
           value={tab}
           onChange={setTab}

@@ -39,7 +39,7 @@ export default function PanelPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[2rem] font-bold leading-tight">Hoy en la tienda</h1>
+        <h1 className="display-title text-[clamp(1.8rem,4.2vw,3.1rem)]">Hoy en la tienda</h1>
         <p className="text-slate-500">{date(today.date)}</p>
       </div>
 
@@ -60,7 +60,7 @@ export default function PanelPage() {
 
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card className="p-5">
-          <h2 className="text-xl font-semibold">Ventas de los últimos 7 días (S/)</h2>
+          <h2 className="text-base font-bold uppercase tracking-wide">Ventas de los últimos 7 días (S/)</h2>
           <ul className="mt-4 flex h-56 items-end gap-2 sm:gap-4">
             {data.series.map((day, index) => {
               const isToday = index === data.series.length - 1;
@@ -71,7 +71,7 @@ export default function PanelPage() {
                   <span className="text-xs font-semibold">{Math.round(day.total).toLocaleString("es-PE")}</span>
                   <span
                     aria-hidden
-                    className={cn("w-full max-w-16 rounded-t-md", isToday ? "bg-huincha-400" : "bg-acero-700")}
+                    className={cn("w-full max-w-16 rounded-t-md", isToday ? "bg-huincha-400" : "bg-slate-400")}
                     style={{ height: `${Math.max(2, (day.total / max) * 75)}%` }}
                   />
                   <span className="text-xs capitalize text-slate-500">{isToday ? "Hoy" : name}</span>
@@ -100,7 +100,7 @@ export default function PanelPage() {
               {can("admin", "almacenero") ? (
                 <Link
                   href={`/compras?reponer=${data.lowStock.map((product) => product.id).join(",")}`}
-                  className="mt-3 flex min-h-11 items-center justify-center rounded-lg bg-acero-700 px-4 font-semibold text-white hover:bg-acero-600"
+                  className="mt-3 flex min-h-11 items-center justify-center rounded-full bg-acero-700 px-4 text-xs font-bold uppercase tracking-[0.1em] text-white hover:bg-acero-600"
                 >
                   Crear orden de compra
                 </Link>
@@ -116,8 +116,8 @@ export default function PanelPage() {
 function Kpi({ label, value, note, alert, href }: { label: string; value: string; note?: string; alert?: boolean; href?: string }) {
   const body = (
     <>
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className={cn("font-display text-[2rem] font-bold leading-tight", alert && "text-rose-600")}>{value}</p>
+      <p className="micro-label text-slate-500">{label}</p>
+      <p className={cn("mt-1 font-display text-[2rem] font-bold leading-tight", alert && "text-rose-600")}>{value}</p>
       {note ? <p className="text-xs text-slate-500">{note}</p> : null}
     </>
   );

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/lib/auth-context";
 import { useToast } from "@/components/toast";
+import { PortalCanvas } from "@/components/fx/portal-canvas";
 import { Button, Field, Input } from "@/components/ui";
 import { ApiError, api } from "@/lib/api";
 
@@ -96,12 +97,21 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-acero-700">
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-black">
+      <div aria-hidden className="aurora pointer-events-none absolute inset-0 flex items-center justify-center">
+        <div className="h-[min(125vw,920px)] w-[min(125vw,920px)] shrink-0">
+          <PortalCanvas intensity={0.8} />
+        </div>
+      </div>
+      <div aria-hidden className="vignette pointer-events-none absolute inset-0" />
+
+      <main className="relative flex flex-1 items-center justify-center px-4 py-10">
         <div className="w-full max-w-sm">
-          <div className="huincha-top rounded-xl bg-white p-6">
-            <h1 className="text-3xl font-bold">Ingreso del personal</h1>
-            <p className="mt-1 text-sm text-slate-500">Solo para quienes trabajan en la tienda.</p>
+          <div className="rounded-xl border border-slate-200 bg-black/70 p-6 backdrop-blur-md">
+            <h1 className="display-title text-4xl">
+              Ingreso <span className="outline-text block">del personal</span>
+            </h1>
+            <p className="mt-3 text-sm text-slate-500">Solo para quienes trabajan en la tienda.</p>
 
             <form onSubmit={handleSubmit} className="mt-5 space-y-4">
               <Field label="Correo">
@@ -141,7 +151,7 @@ export default function LoginPage() {
           </div>
 
           <p className="mt-4 text-center">
-            <Link href="/tienda" className="inline-flex min-h-11 items-center text-base font-semibold text-white underline">
+            <Link href="/tienda" className="micro-label inline-flex min-h-11 items-center text-white underline underline-offset-4">
               Volver a la tienda
             </Link>
           </p>

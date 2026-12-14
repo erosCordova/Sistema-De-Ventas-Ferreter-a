@@ -2,12 +2,13 @@
 
 /** Cabecera y pie que comparten todas las páginas del cliente. */
 import Link from "next/link";
+import { Marquee } from "@/components/fx/effects";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { StoreSettings } from "@/lib/store-types";
 import { whatsappLink } from "@/core/store";
 import { useCart } from "./cart";
-import { BookIcon, CartIcon, SearchIcon } from "./icons";
+import { BookIcon, CartIcon } from "./icons";
 
 export function useStoreInfo() {
   return useQuery({
@@ -23,17 +24,15 @@ const LINKS = [
   { href: "/tienda/mis-pedidos", label: "Mis pedidos" },
 ] as const;
 
+const TAPE = ["Pernos", "Tornillos", "Tarugos", "Arandelas", "Tuercas", "Armellas"];
+
 export function StoreHeader({
   name,
   active,
-  search,
-  onSearch,
   onCart,
 }: {
   name: string;
   active?: (typeof LINKS)[number]["href"];
-  search?: string;
-  onSearch?: (value: string) => void;
   /** En el catálogo abre el carrito; en las demás páginas se vuelve a él. */
   onCart?: () => void;
 }) {
@@ -49,19 +48,19 @@ export function StoreHeader({
   return (
     <header className="t-header">
       <div className="t-wrap t-head-row">
-        <Link href="/tienda" className="t-brand">{name}</Link>
-        {onSearch ? (
-          <label className="t-search">
-            <SearchIcon />
-            <input type="search" aria-label="Buscar productos" placeholder="Busca pernos, tornillos, tarugos" value={search} onChange={(event) => onSearch(event.target.value)} />
-          </label>
-        ) : null}
+        <Link href="/tienda" className="t-brand">
+          <i aria-hidden="true" />
+          {name}
+        </Link>
         <nav className="t-nav" aria-label="Secciones de la tienda">
           {LINKS.map((link) => (
             <Link key={link.href} href={link.href} aria-current={active === link.href ? "page" : undefined}>
               {link.label}
             </Link>
           ))}
+          <Link href="/tienda/reclamaciones" aria-label="Libro de Reclamaciones" title="Libro de Reclamaciones">
+            <BookIcon />
+          </Link>
         </nav>
         {onCart ? (
           <button type="button" className="t-cart-button is-catalog" aria-label={`Ver carrito, ${units} productos`} onClick={onCart}>
@@ -80,6 +79,12 @@ export function StoreHeader({
 export function StoreFooter({ store }: { store: StoreSettings }) {
   return (
     <footer className="t-footer">
+      <div className="t-tape" aria-hidden="true">
+        <Marquee items={[store.storeName, "Tienda en línea"]} seconds={50} />
+        <div className="outline-text">
+          <Marquee items={TAPE} seconds={60} reverse />
+        </div>
+      </div>
       <div className="t-wrap t-foot-grid">
         <div>
           <p className="t-foot-name">{store.storeName}</p>
