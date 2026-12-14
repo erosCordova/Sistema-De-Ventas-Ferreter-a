@@ -39,7 +39,7 @@ export default function PanelPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-[2rem] font-bold leading-tight">Hoy en la tienda</h1>
+        <h1 className="display-title text-[clamp(1.8rem,4.2vw,3.1rem)]">Hoy en la tienda</h1>
         <p className="text-slate-500">{date(today.date)}</p>
       </div>
 
