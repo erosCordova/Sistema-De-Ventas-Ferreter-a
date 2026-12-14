@@ -634,7 +634,7 @@ export function SaleTicket({ sale }: { sale: Sale }) {
           <TR>
             <TH>Producto</TH>
             <TH className="text-right">Cant.</TH>
-            <TH className="text-right">P. unit.</TH>
+            <TH className="hidden text-right sm:table-cell">P. unit.</TH>
             <TH className="text-right">Importe</TH>
           </TR>
         </THead>
@@ -644,9 +644,10 @@ export function SaleTicket({ sale }: { sale: Sale }) {
               <TD>
                 <p className="text-xs text-slate-800">{item.name}</p>
                 <p className="text-xs text-slate-400">{item.sku}</p>
+                <p className="text-xs text-slate-500 sm:hidden">{money(item.unitPrice)} c/u</p>
               </TD>
               <TD className="text-right text-xs">{item.quantity}</TD>
-              <TD className="text-right text-xs">{money(item.unitPrice)}</TD>
+              <TD className="hidden text-right text-xs sm:table-cell">{money(item.unitPrice)}</TD>
               <TD className="text-right text-xs font-medium">{money(item.lineSubtotal)}</TD>
             </TR>
           ))}
