@@ -149,7 +149,7 @@ await step("en el celular, enviar el PDF desde una venta anterior", async () => 
   await button.click();
   await checkShared(phone, "nota-de-venta-B001-000001.pdf");
   await noOverflow(phone);
-  const list = (await get("/api/sales")).data;
+  const list = await get("/api/sales");
   sale = (Array.isArray(list) ? list : list.data)[0];
 });
 
