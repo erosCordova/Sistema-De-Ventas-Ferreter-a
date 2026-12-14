@@ -118,7 +118,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               onClick={() => setMobileOpen(false)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex min-h-11 items-center gap-3 px-5 text-xs font-medium uppercase tracking-[0.12em] transition-colors lg:min-h-10",
+                "relative flex min-h-11 items-center gap-3 px-4 text-xs font-medium uppercase tracking-[0.06em] transition-colors lg:min-h-10 lg:gap-2.5 lg:text-[11px]",
                 active ? "bg-slate-100 text-white before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-huincha-400" : "text-slate-600 hover:bg-slate-50 hover:text-white",
               )}
             >

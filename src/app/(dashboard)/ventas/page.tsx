@@ -168,7 +168,7 @@ export default function VentasPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[2rem] font-bold leading-tight">Caja</h1>
+        <h1 className="display-title text-[clamp(1.8rem,4.2vw,3.1rem)]">Caja</h1>
         <Tabs
           value={tab}
           onChange={setTab}
@@ -319,7 +319,7 @@ export default function VentasPage() {
                   aria-pressed={method === item.value}
                   onClick={() => setMethod(item.value)}
                   className={cn(
-                    "flex min-h-13 items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1 text-sm font-semibold",
+                    "flex min-h-13 min-w-0 items-center justify-center gap-1.5 rounded-lg border-[1.5px] px-1 text-xs font-semibold",
                     method === item.value ? "border-huincha-400 bg-huincha-400 text-black" : "border-acero-400 text-white hover:bg-acero-600",
                   )}
                 >

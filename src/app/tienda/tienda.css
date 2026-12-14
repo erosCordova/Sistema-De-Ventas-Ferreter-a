@@ -147,9 +147,9 @@
 .t-card-foot { display: flex; flex-direction: column; gap: 10px; margin-top: auto; padding-top: 4px; }
 .t-price { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; }
 .t-price small { display: block; margin-top: 2px; color: var(--dim); font-size: 11px; font-weight: 400; letter-spacing: 0.04em; }
-.t-add { width: 100%; min-height: 42px; padding: 0 10px; background: var(--dusk); color: var(--ink); }
+.t-add { width: 100%; min-height: 42px; padding: 0 10px; border-color: var(--ink); background: transparent; color: var(--ink); }
 .t-add:hover:not(:disabled) { background: var(--ink); color: var(--on-ink); }
-.t-add:disabled { border-color: var(--line-2); background: transparent; }
+.t-add:disabled { border-color: var(--line-2); background: transparent; color: var(--mist); }
 .t-stepper { display: flex; align-items: center; justify-content: space-between; border: 1px solid var(--line-2); border-radius: 500px; }
 .t-stepper button { width: 42px; height: 40px; flex: none; border: 0; border-radius: 500px; background: transparent; color: var(--ink); font-size: 20px; }
 .t-stepper button:hover:not(:disabled) { background: var(--dusk); }
